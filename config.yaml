@@ -1,0 +1,44 @@
+# Analysis configuration. Change analyses by editing this file, not the code.
+# Panels marked "v1" reproduce the first exploratory analysis exactly; harmonising
+# them across cohorts is part of the robustness work (paper plan, analysis C).
+
+seed: 1
+
+genes:
+  cannabinoid: [CNR1, CNR2, GPR55, TRPV1, FAAH, MGLL]
+
+panels:
+  # Paired array cohorts: score = mean log2 expression of the panel genes (v1)
+  array:
+    smooth_muscle: [DES, ACTG2, MYH11, CNN1]
+    nervous_system: [PHOX2B, ELAVL4, PRPH, S100B, PLP1]
+    epithelium: [EPCAM, CDH1]
+  # TCGA: score = mean z-score of the panel genes (v1)
+  tcga:
+    smooth_muscle: [DES, ACTG2, MYH11, CNN1]
+    nervous_system: [PHOX2B, ELAVL4, PRPH, S100B, PLP1, SOX10]
+    epithelium: [EPCAM, CDH1]
+    fibroblast: [COL1A1, DCN, LUM]
+    b_cell: [MS4A1, CD79A, CD19]
+    plasma_cell: [JCHAIN, MZB1]
+    t_cell: [CD3E, CD2, CD8A]
+    myeloid: [CD68, CD163]
+    immune_all: [PTPRC]
+
+cohorts:
+  # Paired tumour / adjacent-normal cohorts with an optional healthy-mucosa group.
+  # Add replication cohorts here (paper plan, analysis A).
+  - id: GSE44076
+    source: geo_soft
+    platform: GPL13667
+    gene_symbol_column: Gene Symbol
+    sample_type_field: sample type
+    pair_field: individual id
+    labels: {tumour: Tumor, normal: Normal, mucosa: Mucosa}
+
+tcga:
+  study: coadread_tcga_pan_can_atlas_2018
+  expression_profile: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna
+  sample_list: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna
+  primary_suffix: "-01"
+  subtypes_main: [CIN, MSI, GS]
