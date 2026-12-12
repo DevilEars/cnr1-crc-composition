@@ -1,0 +1,9 @@
+#!/bin/sh
+# Removes AI attribution lines (co-author lines for an AI, session links,
+# "Generated with ..." footers) from every commit message before the commit is made.
+# Human co-author lines are kept. Same pattern as .github/workflows/no-attribution.yml.
+# Enable once per clone: git config core.hooksPath .githooks
+msg="$1"
+tmp="$msg.tmp.$$"
+grep -viE 'co-authored-by:.*(claude|anthropic|copilot|chatgpt|openai|codex|gemini|cursor)|claude-session|claude\.ai/code|generated (with|by) \[?(claude|copilot|chatgpt|codex|gemini|cursor)' "$msg" > "$tmp" || true
+mv "$tmp" "$msg"
