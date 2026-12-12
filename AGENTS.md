@@ -17,17 +17,25 @@ working in a DevilEars repo created from this template (DevilEars/repo-template)
 
 ## Code standards
 
-- Node version from `.nvmrc`; TypeScript in strict mode.
-- `npm run typecheck` and `npm test` pass before a pull request is opened.
-- `npm audit --audit-level=high` passes. Never run `npm audit fix --force`; upgrade
-  the offending package on its own branch.
+- Python version from `.python-version` (3.12); dependencies locked in `uv.lock`.
+- `make check` (`ruff check`, `ruff format --check`, `pytest`, `pip-audit`) passes before
+  a pull request is opened. Upgrade a vulnerable package on its own branch.
 - No secrets in the repo (`.env`, keys, keystores). Use `.env.example` for names only.
 - Keep work reproducible: scripts and documented commands, never one-off manual steps.
 
 ## Repo-specific rules
 
-- This is a Python research repository. The Node and TypeScript code standards above
-  are replaced by Python equivalents in the initial setup pull request; until then,
-  only the commit, pull request, secrets and reproducibility rules apply.
-- The bootstrap commit (this file, `CLAUDE.md`, `README.md`, `LICENSE`,
-  `.claude/settings.json`, `.githooks/commit-msg`) was the only direct commit to `main`.
+- Python research repository; the template's Node and TypeScript standards are replaced
+  by the Python ones above.
+- The bootstrap commit was the only direct commit to `main`.
+- Raw and processed data are never committed. `make fetch` records every download in
+  `data/raw/MANIFEST.json`; `data/README.md` lists sources and terms.
+- Every number in `paper/manuscript.md` comes from `results/numbers.json` via
+  `scripts/05_render_paper.py`. Edit `paper/manuscript.template.md`, never the rendered file,
+  and never type a result by hand.
+- Analyses change through `config.yaml` (cohorts, gene sets, marker panels, seed), not by
+  copying scripts. A new cohort is a config entry.
+- New model code gets a test on simulated data with a known answer.
+- Commit author: De Villiers Neethling <49192883+DevilEars@users.noreply.github.com>.
+  Agents set it per clone (`git config user.name` / `user.email`) and never commit under
+  their own name.

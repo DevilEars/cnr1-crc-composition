@@ -1,0 +1,175 @@
+"""Statistical models. Each function returns plain tables / dicts; nothing is printed."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import statsmodels.formula.api as smf
+from lifelines import CoxPHFitter
+from scipy import stats
+from statsmodels.stats.multitest import multipletests
+
+
+def bh(p: pd.Series) -> np.ndarray:
+    return multipletests(p, method="fdr_bh")[1]
+
+
+def _coef(fit, term: str) -> dict:
+    ci = fit.conf_int().loc[term]
+    return {"coef": fit.params[term], "ci_low": ci[0], "ci_high": ci[1], "p": fit.pvalues[term]}
+
+
+# ---------- paired array cohorts ----------
+
+
+def pair_tables(df: pd.DataFrame, cols: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Tumour and normal rows aligned by pair_id (patients with both)."""
+    t = df[df["group"] == "tumour"].set_index("pair_id")[cols]
+    n = df[df["group"] == "normal"].set_index("pair_id")[cols]
+    ids = t.index.intersection(n.index)
+    return t.loc[ids], n.loc[ids]
+
+
+def paired_tests(df: pd.DataFrame, genes: list[str]) -> pd.DataFrame:
+    """Wilcoxon signed-rank, tumour vs matched normal, BH-corrected across genes."""
+    t, n = pair_tables(df, genes)
+    rows = []
+    for g in genes:
+        d = t[g] - n[g]
+        rows.append(
+            {
+                "gene": g,
+                "n_pairs": len(d),
+                "median_normal": n[g].median(),
+                "median_tumour": t[g].median(),
+                "median_log2fc": d.median(),
+                "fold_change": 2 ** d.median(),
+                "pct_pairs_lower_in_tumour": (d < 0).mean() * 100,
+                "p": stats.wilcoxon(t[g], n[g]).pvalue,
+            }
+        )
+    out = pd.DataFrame(rows)
+    out["q_bh"] = bh(out["p"])
+    return out
+
+
+def composition_models(df: pd.DataFrame, gene: str, scores: list[str]) -> pd.DataFrame:
+    """Does tissue composition explain the tumour-normal difference in `gene`?
+
+    Rows: composition R^2 in non-tumour tissue; raw and composition-adjusted paired
+    change (intercept of the difference model); raw and adjusted tumour vs healthy mucosa.
+    """
+    rows = []
+    nontum = df[df["group"].isin(["normal", "mucosa"])]
+    fit = smf.ols(f"{gene} ~ " + " + ".join(scores), data=nontum).fit()
+    rows.append({"model": "nontumour_r2", "n": int(fit.nobs), "coef": fit.rsquared})
+    for s in scores:
+        rho, p = stats.spearmanr(nontum[gene], nontum[s])
+        rows.append({"model": f"nontumour_spearman_{s}", "n": len(nontum), "coef": rho, "p": p})
+
+    t, n = pair_tables(df, [gene, *scores])
+    diff = t - n
+    raw = smf.ols(f"{gene} ~ 1", data=diff).fit()
+    adj = smf.ols(f"{gene} ~ " + " + ".join(scores), data=diff).fit()
+    rows.append({"model": "paired_raw", "n": int(raw.nobs), **_coef(raw, "Intercept")})
+    rows.append(
+        {
+            "model": "paired_adjusted",
+            "n": int(adj.nobs),
+            "r2": adj.rsquared,
+            **_coef(adj, "Intercept"),
+        }
+    )
+
+    tm = df[df["group"].isin(["tumour", "mucosa"])].copy()
+    if (tm["group"] == "mucosa").any():
+        tm["is_tumour"] = (tm["group"] == "tumour").astype(int)
+        raw_m = smf.ols(f"{gene} ~ is_tumour", data=tm).fit()
+        adj_m = smf.ols(f"{gene} ~ is_tumour + " + " + ".join(scores), data=tm).fit()
+        rows.append({"model": "vs_mucosa_raw", "n": int(raw_m.nobs), **_coef(raw_m, "is_tumour")})
+        rows.append(
+            {"model": "vs_mucosa_adjusted", "n": int(adj_m.nobs), **_coef(adj_m, "is_tumour")}
+        )
+    return pd.DataFrame(rows)
+
+
+# ---------- TCGA ----------
+
+
+def standardise(x: pd.Series) -> pd.Series:
+    return (x - x.mean()) / x.std()
+
+
+def cox_per_sd(df: pd.DataFrame, var: str, covariates: list[str]) -> dict:
+    """Cox model of overall survival: hazard ratio per 1 SD of `var`, adjusted."""
+    cols = ["os_months", "os_event", var, *covariates]
+    d = df.dropna(subset=cols)
+    d = d[d["os_months"] > 0].copy()
+    d["x"] = standardise(d[var])
+    cph = CoxPHFitter().fit(d[["x", *covariates, "os_months", "os_event"]], "os_months", "os_event")
+    s = cph.summary.loc["x"]
+    return {
+        "n": len(d),
+        "deaths": int(d["os_event"].sum()),
+        "hr_per_sd": s["exp(coef)"],
+        "ci_low": s["exp(coef) lower 95%"],
+        "ci_high": s["exp(coef) upper 95%"],
+        "p": s["p"],
+    }
+
+
+def tcga_gene_survival(df: pd.DataFrame, genes: list[str]) -> pd.DataFrame:
+    """Per gene: Spearman with stage, and Cox OS adjusted for age and stage."""
+    rows = []
+    staged = df.dropna(subset=["stage"])
+    for g in genes:
+        rho, p = stats.spearmanr(staged["stage"], staged[g])
+        rows.append(
+            {
+                "gene": g,
+                "stage_rho": rho,
+                "stage_p": p,
+                **{f"os_{k}": v for k, v in cox_per_sd(df, g, ["age", "stage"]).items()},
+            }
+        )
+    out = pd.DataFrame(rows)
+    out["stage_q_bh"] = bh(out["stage_p"])
+    out["os_q_bh"] = bh(out["os_p"])
+    return out
+
+
+def subtype_models(
+    df: pd.DataFrame, gene: str, subtypes: list[str], scores: list[str]
+) -> pd.DataFrame:
+    """`gene` by molecular subtype (reference = first subtype), adjusted for site and stage,
+    without and with composition scores."""
+    y = df[df["subtype"].isin(subtypes)].dropna(subset=["stage"]).copy()
+    y["subtype"] = pd.Categorical(y["subtype"], categories=subtypes)
+    rows = []
+    for label, extra in (("base", []), ("composition", scores)):
+        f = f"{gene} ~ C(subtype) + C(site) + stage" + "".join(f" + {s}" for s in extra)
+        fit = smf.ols(f, data=y).fit()
+        for term in fit.params.index:
+            if term.startswith("C(subtype)") or term == "stage":
+                rows.append({"model": label, "term": term, "n": int(fit.nobs), **_coef(fit, term)})
+    return pd.DataFrame(rows)
+
+
+def immune_models(df: pd.DataFrame, gene: str, immune: list[str]) -> pd.DataFrame:
+    """Spearman of `gene` with each score, then a joint OLS on the immune scores."""
+    rows = []
+    for s in immune:
+        rho, p = stats.spearmanr(df[gene], df[s])
+        rows.append({"model": "spearman", "term": s, "n": len(df), "coef": rho, "p": p})
+    fit = smf.ols(f"{gene} ~ " + " + ".join(immune), data=df).fit()
+    for s in immune:
+        rows.append(
+            {
+                "model": "joint_ols",
+                "term": s,
+                "n": int(fit.nobs),
+                "r2": fit.rsquared,
+                **_coef(fit, s),
+            }
+        )
+    return pd.DataFrame(rows)

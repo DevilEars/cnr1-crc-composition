@@ -1,0 +1,42 @@
+# Full pipeline: `make all`. Each step reruns only when its inputs change.
+# CI does not run this (it needs network and ~100 MB of downloads); it runs `make check`.
+
+RUN := uv run python
+MANIFEST := data/raw/MANIFEST.json
+PROCESSED := data/processed/tcga.parquet
+NUMBERS := results/numbers.json
+FIGURES := results/figures/fig_composition.png
+PAPER := paper/manuscript.md
+SRC := $(wildcard src/cnr1crc/*.py) config.yaml
+
+.PHONY: all fetch prepare models figures paper check clean
+
+all: paper figures
+
+fetch: $(MANIFEST)
+$(MANIFEST): scripts/01_fetch.py config.yaml
+	$(RUN) scripts/01_fetch.py
+
+prepare: $(PROCESSED)
+$(PROCESSED): scripts/02_prepare.py $(MANIFEST) $(SRC)
+	$(RUN) scripts/02_prepare.py
+
+models: $(NUMBERS)
+$(NUMBERS): scripts/03_models.py $(PROCESSED) $(SRC)
+	$(RUN) scripts/03_models.py
+
+figures: $(FIGURES)
+$(FIGURES): scripts/04_figures.py $(NUMBERS) $(SRC)
+	$(RUN) scripts/04_figures.py
+
+paper: $(PAPER)
+$(PAPER): scripts/05_render_paper.py paper/manuscript.template.md $(NUMBERS)
+	$(RUN) scripts/05_render_paper.py
+
+check:
+	uv run ruff check .
+	uv run pytest
+	uv run pip-audit --skip-editable
+
+clean:
+	rm -rf data/processed

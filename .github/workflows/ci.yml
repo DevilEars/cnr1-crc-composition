@@ -1,0 +1,31 @@
+# Lint, tests on simulated data, and dependency audit. The full pipeline (`make all`)
+# needs network downloads and is run locally, not in CI.
+name: ci
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+permissions: { contents: read }
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read }
+    env:
+      UV_VERSION: "0.11.32"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Install uv (pinned)
+        run: python3 -m pip install --user "uv==${UV_VERSION}"
+      - name: Sync locked environment
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: Tests
+        run: uv run pytest
+      - name: Audit dependencies
+        run: uv run pip-audit --skip-editable
