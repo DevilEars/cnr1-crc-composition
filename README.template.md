@@ -85,12 +85,16 @@ the manuscript, not in commit metadata.
 
 ## Citation
 
+Author: De Villiers Neethling, [ORCID 0009-0008-3955-6395](https://orcid.org/0009-0008-3955-6395).
+GitHub's "Cite this repository" button uses [`CITATION.cff`](CITATION.cff).
+
 ```bibtex
 @misc{neethling2026cnr1,
   title={Tissue composition largely explains the apparent loss of CNR1 in colorectal cancer},
   author={Neethling, De Villiers},
   year={2026},
   howpublished={GitHub},
-  url={https://github.com/DevilEars/cnr1-crc-composition}
+  url={https://github.com/DevilEars/cnr1-crc-composition},
+  note={Version v1.0.0-preprint}
 }
 ```
