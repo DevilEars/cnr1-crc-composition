@@ -17,6 +17,29 @@ change was {{GSE44076.paired_raw.coef:.2f}} log2 (95% CI {{GSE44076.paired_raw.c
 {{GSE44076.paired_adjusted.coef:.2f}} (95% CI {{GSE44076.paired_adjusted.ci_low:.2f}} to
 {{GSE44076.paired_adjusted.ci_high:.2f}}).
 
+### Replication in two further paired cohorts
+
+We repeated the paired analysis in GSE44861 ({{GSE44861.n_pairs}} pairs, Affymetrix arrays) and
+GSE104836 ({{GSE104836.n_pairs}} pairs, RNA-seq). The raw paired change in *CNR1* was
+{{GSE44861.paired_raw.coef:.2f}} log2 (95% CI {{GSE44861.paired_raw.ci_low:.2f}} to
+{{GSE44861.paired_raw.ci_high:.2f}}) and {{GSE104836.paired_raw.coef:.2f}} (95% CI
+{{GSE104836.paired_raw.ci_low:.2f}} to {{GSE104836.paired_raw.ci_high:.2f}}); after adjusting for
+the change in composition it was {{GSE44861.paired_adjusted.coef:.2f}} (95% CI
+{{GSE44861.paired_adjusted.ci_low:.2f}} to {{GSE44861.paired_adjusted.ci_high:.2f}}) and
+{{GSE104836.paired_adjusted.coef:.2f}} (95% CI {{GSE104836.paired_adjusted.ci_low:.2f}} to
+{{GSE104836.paired_adjusted.ci_high:.2f}}). In GSE44861 non-tumour tissue, the composition scores
+explained R² = {{GSE44861.nontumour_r2:.2f}} of *CNR1* variance. The raw changes differed
+markedly between cohorts (I² = {{pooled.paired_raw.i2:.2f}}; Cochran's Q p =
+{{pooled.paired_raw.q_p:.1g}}), so we pooled only the adjusted changes. Across all three
+cohorts ({{pooled.n_pairs}} pairs; fixed-effect, inverse-variance weights from each model's
+standard error), the adjusted change was {{pooled.paired_adjusted.coef:.2f}} log2 (95% CI {{pooled.paired_adjusted.ci_low:.2f}} to
+{{pooled.paired_adjusted.ci_high:.2f}}; Q = {{pooled.paired_adjusted.q:.2f}},
+{{pooled.paired_adjusted.q_df}} df, p = {{pooled.paired_adjusted.q_p:.2f}}; I² =
+{{pooled.paired_adjusted.i2:.2f}}). This residual heterogeneity comes mainly from GSE104836
+({{GSE104836.n_pairs}} pairs), which contributes {{GSE104836.paired_adjusted.q_contrib:.2f}} of
+Q; its adjusted estimate is the least precise of the three (SE
+{{GSE104836.paired_adjusted.se:.2f}} log2).
+
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:

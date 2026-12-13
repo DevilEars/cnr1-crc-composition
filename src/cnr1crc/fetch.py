@@ -1,6 +1,7 @@
 """Download public data into data/raw/, recording provenance in MANIFEST.json.
 
-Sources: cBioPortal REST API (TCGA PanCancer Atlas) and NCBI GEO (SOFT family files).
+Sources: cBioPortal REST API (TCGA PanCancer Atlas) and NCBI GEO (SOFT family files and
+series supplementary files).
 Requests are paced and retried; a file already on disk that matches its manifest hash
 is not fetched again.
 """
@@ -17,6 +18,7 @@ from cnr1crc import DATA_RAW, manifest
 
 CBIOPORTAL = "https://www.cbioportal.org/api"
 GEO_SOFT = "https://ftp.ncbi.nlm.nih.gov/geo/series/{stub}nnn/{acc}/soft/{acc}_family.soft.gz"
+GEO_SUPPL = "https://ftp.ncbi.nlm.nih.gov/geo/series/{stub}nnn/{acc}/suppl/{file}"
 USER_AGENT = "cnr1-crc-composition (github.com/DevilEars/cnr1-crc-composition)"
 PACE_S = 0.6
 _last_call = 0.0
@@ -91,9 +93,18 @@ def cbioportal_clinical(study: str) -> list[Path]:
 
 def geo_soft(accession: str) -> Path:
     """Download a GEO series' SOFT family file (all samples plus the platform table)."""
-    stub = accession[:-3]
-    url = GEO_SOFT.format(stub=stub, acc=accession)
-    path = DATA_RAW / "geo" / f"{accession}_family.soft.gz"
+    url = GEO_SOFT.format(stub=accession[:-3], acc=accession)
+    return _download(url, DATA_RAW / "geo" / f"{accession}_family.soft.gz")
+
+
+def geo_supplementary(accession: str, filename: str) -> Path:
+    """Download one of a GEO series' supplementary files (e.g. an RNA-seq gene table)."""
+    url = GEO_SUPPL.format(stub=accession[:-3], acc=accession, file=filename)
+    return _download(url, DATA_RAW / "geo" / filename)
+
+
+def _download(url: str, path: Path) -> Path:
+    """Stream `url` to `path` and record it in the manifest; skipped when already current."""
     if manifest.is_current(path):
         return path
     path.parent.mkdir(parents=True, exist_ok=True)

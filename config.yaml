@@ -35,6 +35,28 @@ cohorts:
     sample_type_field: sample type
     pair_field: individual id
     labels: {tumour: Tumor, normal: Normal, mucosa: Mucosa}
+  # Replication cohorts (analysis A)
+  - id: GSE44861
+    source: geo_soft
+    platform: GPL3921
+    gene_symbol_column: Gene Symbol
+    sample_type_field: tissue
+    pair_field: case_id
+    labels: {tumour: Tumor, normal: adjacent nontumor}
+    # Old platform annotation: platform symbol -> current HGNC symbol. Only listed
+    # aliases are mapped; any other panel gene missing on a platform is an error.
+    symbol_aliases: {TACSTD1: EPCAM}
+    # Genes with no probe on this platform; the tumour-normal tests (and their BH
+    # correction) use the remaining genes. Any other missing gene stops the pipeline.
+    missing_ok: [GPR55]
+  - id: GSE104836
+    # RNA-seq gene table from the series' supplementary files: one row per gene
+    # (first column = symbol), one column per sample named by `sample_column_regex`.
+    source: geo_suppl_table
+    file: GSE104836_gene_exp.txt.gz
+    sample_column_regex: '^X(?P<pair>.+?)(?P<type>[CN])_TPM$'
+    type_codes: {tumour: C, normal: N}
+    transform: log2_plus_1 # values are TPM
 
 tcga:
   study: coadread_tcga_pan_can_atlas_2018

@@ -13,6 +13,8 @@ def main() -> None:
     for cohort in cfg["cohorts"]:
         if cohort["source"] == "geo_soft":
             fetch.geo_soft(cohort["id"])
+        elif cohort["source"] == "geo_suppl_table":
+            fetch.geo_supplementary(cohort["id"], cohort["file"])
         else:
             raise ValueError(f"unknown source {cohort['source']!r} for {cohort['id']}")
     print(f"fetched: {len(genes)} genes from cBioPortal, {len(cfg['cohorts'])} GEO cohort(s)")
