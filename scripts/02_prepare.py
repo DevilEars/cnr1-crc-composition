@@ -31,6 +31,17 @@ def main() -> None:
             raise ValueError(f"{cohort['id']}: {e}") from e
         df.to_parquet(DATA_PROCESSED / f"{cohort['id']}.parquet")
 
+        # Every gene on the platform, for the robustness analyses (analysis C)
+        if cohort["source"] == "geo_soft":
+            full = prepare.prepare_geo_cohort_all_genes(cohort, soft)
+        else:
+            full = prepare.prepare_table_cohort(cohort, None, DATA_RAW / "geo" / cohort["file"])
+        shared = [g for g in required if g in df.columns]
+        if not full[shared].reindex(df.index).equals(df[shared]):
+            raise ValueError(f"{cohort['id']}: full gene matrix disagrees with the baseline genes")
+        full.to_parquet(DATA_PROCESSED / f"{cohort['id']}_all_genes.parquet")
+        print(f"{cohort['id']}: {full.shape[1] - 2} genes on the platform")
+
     tcga = prepare.prepare_tcga(cfg, genes)
     tcga = tcga.join(scores.z_score(tcga[genes], cfg["panels"]["tcga"]))
     tcga.to_parquet(DATA_PROCESSED / "tcga.parquet")

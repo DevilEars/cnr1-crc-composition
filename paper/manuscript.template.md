@@ -40,6 +40,61 @@ standard error), the adjusted change was {{pooled.paired_adjusted.coef:.2f}} log
 Q; its adjusted estimate is the least precise of the three (SE
 {{GSE104836.paired_adjusted.se:.2f}} log2).
 
+### Robustness of the adjusted estimate
+
+Before running the robustness analyses we fixed three criteria for the claim that tissue
+composition explains the *CNR1* drop: (a) in {{robust.criteria.cohorts}}, every variant's
+adjusted estimate lies within ±{{robust.criteria.margin_log2}} log2 of zero and its 95% CI
+includes 0; (b) the pooled fixed-effect estimate's 95% CI includes 0 for every variant; and (c)
+in {{robust.criteria.control_cohort}}, at least {{robust.criteria.min_controls_kept}} of
+{{robust.criterion_c.n_controls}} positive-control genes with established tumour-normal changes
+keep a significant change in the expected direction after adjustment. We ran
+{{robust.GSE44076.n_variants}} variants per cohort: single-cell reference marker panels, an added
+pericyte panel, separate neuron and glia panels, each panel and each panel gene left out in turn,
+first-principal-component scores and robust regression.
+
+Criterion (a) was {{robust.criterion_a.met}} ({{robust.criterion_a.n_fail}} of
+{{robust.criterion_a.n_variants}} estimates failed), criterion (b) was
+{{robust.criterion_b.met}} ({{robust.criterion_b.n_fail}} of {{robust.criterion_b.n_variants}}
+pooled CIs excluded 0) and criterion (c) was {{robust.criterion_c.met}}
+({{robust.criterion_c.n_kept}} of {{robust.criterion_c.n_controls}} controls kept their change).
+{{robust.criterion_a.n_fail_focus_absent}} of the {{robust.criterion_a.n_fail}} failures in (a)
+and {{robust.criterion_b.n_fail_focus_absent}} of the {{robust.criterion_b.n_fail}} in (b) came
+from variants without the baseline nervous-system panel. Removing that panel left an adjusted
+change of {{robust.GSE44076.without_nervous_system.coef:.2f}} log2 in GSE44076 (95% CI
+{{robust.GSE44076.without_nervous_system.ci_low:.2f}} to
+{{robust.GSE44076.without_nervous_system.ci_high:.2f}}) and
+{{robust.pooled.without_nervous_system.coef:.2f}} pooled (95% CI
+{{robust.pooled.without_nervous_system.ci_low:.2f}} to
+{{robust.pooled.without_nervous_system.ci_high:.2f}}). The single-cell reference set, which
+replaces every baseline panel, the nervous-system panel included, gave
+{{robust.GSE44076.scref.coef:.2f}} in GSE44076 (95% CI {{robust.GSE44076.scref.ci_low:.2f}} to
+{{robust.GSE44076.scref.ci_high:.2f}}), outside the bound. Splitting the nervous-system panel
+into neuron and glia panels gave {{robust.GSE44076.glia_separate.coef:.2f}} (95% CI
+{{robust.GSE44076.glia_separate.ci_low:.2f}} to {{robust.GSE44076.glia_separate.ci_high:.2f}}).
+With the nervous-system panel present, all {{robust.criterion_a.n_variants_focus_present}}
+estimates in {{robust.criteria.cohorts}} stayed within the bound
+({{robust.criterion_a.n_fail_focus_present}} failures), ranging from
+{{robust.focus_present.adj_min:.2f}} to {{robust.focus_present.adj_max:.2f}} log2. In GSE104836
+({{GSE104836.n_pairs}} pairs; reported, not part of the criteria) the estimates ranged from
+{{robust.GSE104836.adj_min:.2f}} to {{robust.GSE104836.adj_max:.2f}}
+({{robust.GSE104836.n_ci_includes_0}} of {{robust.GSE104836.n_run}} CIs included 0).
+
+Against {{null.GSE44076.n_sets}} random gene sets per cohort, matched to the panel genes on
+mean expression, the real panels' non-tumour R² exceeded
+{{null.GSE44076.real_r2_percentile:.1f}}% of random sets in GSE44076,
+{{null.GSE44861.real_r2_percentile:.1f}}% in GSE44861 and
+{{null.GSE104836.real_r2_percentile:.1f}}% in GSE104836 (median random-set R²
+{{null.GSE44076.null_r2_median:.2f}}, {{null.GSE44861.null_r2_median:.2f}} and
+{{null.GSE104836.null_r2_median:.2f}}). Random panels left the drop in place: the median adjusted
+change with random sets was {{null.GSE44076.null_adjusted_median:.2f}} log2 in GSE44076,
+{{null.GSE44861.null_adjusted_median:.2f}} in GSE44861 and
+{{null.GSE104836.null_adjusted_median:.2f}} in GSE104836. Because marker scores measure tissue
+content with error, adjustment for them is biased towards under-correction, so the adjusted
+estimates are more likely to understate than to overstate the share of the drop that
+composition explains. The tissue-level *CNR1* decrease is consistent with loss of enteric
+neural and muscle tissue rather than reduced expression in tumour cells.
+
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:

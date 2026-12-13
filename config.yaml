@@ -58,6 +58,65 @@ cohorts:
     type_codes: {tumour: C, normal: N}
     transform: log2_plus_1 # values are TPM
 
+# Robustness of the composition-adjusted CNR1 change (analysis C), in every paired cohort.
+# Variants score panels on the cohort's full gene matrix. Each variant panel is restricted
+# to the genes on the cohort's platform (after symbol_aliases); a panel must keep
+# min_genes_per_panel genes, or all of its configured genes if it was defined with fewer
+# (e.g. baseline epithelium, 2 genes). Otherwise that variant is skipped for that cohort.
+# The baseline (panels.array) is unchanged and still fails on any missing gene.
+robustness:
+  min_genes_per_panel: 3
+  panel_sets:
+    # Single-cell reference: CZ CELLxGENE CellGuide computational marker genes, human,
+    # all tissues. Source: CellGuide CL IDs, given per panel.
+    scref:
+      panels:
+        smooth_muscle: [MYH11, ACTA2, TPM2, CARMN, MYL9, SYNPO2, LMOD1, TAGLN] # CL:0000192
+        enteric_glia: [PLP1, PMP22, LGI4, GPM6B, S100B, CDH19, SCN7A] # CL:4040002
+        epithelium: [LGALS4, PHGR1, FABP1, TSPAN8, EPCAM, KRT8, CLDN7, CLDN3] # CL:0011108
+        # Author's pick: standard neuronal genes (not single-cell derived)
+        neurons: [ELAVL4, PHOX2B, PRPH, SNAP25, UCHL1, RET, NOS1, VIP]
+    plus_pericyte:
+      extends: baseline
+      add:
+        pericyte: [PDGFRB, RGS5, NOTCH3, ABCC9, KCNJ8] # CellGuide CL:0000669
+    glia_separate:
+      extends: baseline
+      split:
+        nervous_system: {neurons: [PHOX2B, ELAVL4, PRPH], glia: [S100B, PLP1]}
+  leave_one_panel_out: true # adjust with each baseline panel removed in turn
+  leave_one_gene_out: true # each baseline panel with each of its genes dropped in turn
+  # Methods on the baseline panels: pc1 = panel score as the first principal component of
+  # the panel's z-scored genes, signed to correlate positively with the mean score;
+  # rlm = robust regression (statsmodels RLM, Huber T) on the paired differences.
+  methods: [pc1, rlm]
+  # Author's pick: genes with well-established tumour-vs-normal changes in colorectal
+  # cancer. Same raw and baseline-adjusted paired models as CNR1.
+  positive_controls:
+    up: [CDH3, MMP7, CLDN1]
+    down: [CA1, GUCA2B, CLCA4]
+  # Null calibration: random gene sets the size of each baseline panel, each gene matched
+  # on mean-expression decile (over all samples), excluding panel genes and CNR1 and
+  # genes with no variance; drawn with the top-level seed.
+  null_sets:
+    n_sets: 1000
+    expression_bins: 10
+  # Descriptive only, added after the results were seen (not a criterion): summarise the
+  # variants with and without this baseline panel separately.
+  focus_panel: nervous_system
+  # Pre-specified criteria, fixed on 2026-12-13 before any robustness result was seen.
+  # Reported whatever the result; never tuned. GSE104836 (10 pairs) is reported only.
+  criteria:
+    # (a) in these cohorts every variant's adjusted estimate is within +/- margin_log2
+    #     of zero and its 95% CI includes 0
+    cohorts: [GSE44076, GSE44861]
+    margin_log2: 0.3
+    # (b) the pooled adjusted estimate's 95% CI includes 0 for every variant
+    # (c) at least min_controls_kept positive controls keep a significant change
+    #     (95% CI excluding 0) in the expected direction after adjustment
+    control_cohort: GSE44076
+    min_controls_kept: 5
+
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
   expression_profile: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna

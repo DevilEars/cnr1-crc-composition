@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from lifelines import CoxPHFitter
 from scipy import stats
@@ -97,6 +98,15 @@ def composition_models(df: pd.DataFrame, gene: str, scores: list[str]) -> pd.Dat
             {"model": "vs_mucosa_adjusted", "n": int(adj_m.nobs), **_coef(adj_m, "is_tumour")}
         )
     return pd.DataFrame(rows)
+
+
+def paired_adjusted_rlm(df: pd.DataFrame, gene: str, scores: list[str]) -> dict:
+    """Composition-adjusted paired change in `gene` (intercept of the difference model)
+    from robust regression (RLM, Huber T) instead of OLS."""
+    t, n = pair_tables(df, [gene, *scores])
+    diff = t - n
+    fit = smf.rlm(f"{gene} ~ " + " + ".join(scores), data=diff, M=sm.robust.norms.HuberT()).fit()
+    return {"model": "paired_adjusted_rlm", "n": int(fit.nobs), **_coef(fit, "Intercept")}
 
 
 def fixed_effect_pool(coef, se) -> dict:

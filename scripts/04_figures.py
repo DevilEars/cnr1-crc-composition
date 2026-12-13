@@ -22,6 +22,9 @@ def main() -> None:
     nums = json.loads((RESULTS / "numbers.json").read_text(encoding="utf-8"))
     cohorts = [c["id"] for c in cfg["cohorts"]]
     plots.replication_figure(nums, cohorts, figs / "fig_replication.png")
+    rob = pd.read_csv(RESULTS / "tables" / "cnr1_robustness.csv")
+    pc = pd.read_csv(RESULTS / "tables" / "positive_controls.csv")
+    plots.robustness_figure(rob, pc, cfg["robustness"]["criteria"], figs / "fig_robustness.png")
     print("figures written to results/figures/")
 
 

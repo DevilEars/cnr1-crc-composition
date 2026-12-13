@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from cnr1crc import DATA_PROCESSED, RESULTS, config, models, numbers
+from cnr1crc import DATA_PROCESSED, RESULTS, config, models, numbers, robustness
 
 
 def main() -> None:
@@ -76,6 +76,25 @@ def main() -> None:
     counts = ["n", "k", "q_df", "genes_tested"]
     rep[counts] = rep[counts].astype("Int64")
     rep[cols].to_csv(tables / "cnr1_composition_replication.csv", index=False)
+
+    # Robustness of the adjusted change: variants, positive controls, null (analysis C)
+    frames = {
+        c["id"]: pd.read_parquet(DATA_PROCESSED / f"{c['id']}_all_genes.parquet")
+        for c in cfg["cohorts"]
+    }
+    rob, pc, null, crit = robustness.run(cfg, frames)
+    base = rob[(rob["variant"] == "baseline") & (rob["cohort"] != "pooled")]
+    for cid, coef in zip(base["cohort"], base["coef"], strict=True):
+        if abs(coef - nums[f"{cid}.paired_adjusted.coef"]) > 1e-9:
+            raise ValueError(f"{cid}: robustness baseline differs from the paired model")
+    rob.to_csv(tables / "cnr1_robustness.csv", index=False)
+    pc.to_csv(tables / "positive_controls.csv", index=False)
+    null.to_csv(tables / "null_panels_summary.csv", index=False)
+    nums.update(robustness.numbers(rob, pc, null, crit, cfg["robustness"]))
+    print(
+        "robustness criteria: "
+        + ", ".join(f"({k}) {'met' if crit[f'{k}_met'] else 'NOT met'}" for k in "abc")
+    )
 
     # TCGA: claims C3 to C6
     tcga = pd.read_parquet(DATA_PROCESSED / "tcga.parquet")
