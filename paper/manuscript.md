@@ -20,7 +20,9 @@ cohorts (155 pairs) and 459 subtyped TCGA tumours. We scored
 nervous-system, smooth-muscle and epithelial content from marker genes and regressed the
 paired tumour-minus-normal change in *CNR1* on the paired change in these scores, so that the
 intercept estimates the change not explained by composition. Robustness criteria were fixed
-before the robustness analyses were run.
+before the robustness analyses were run. After an independent review we added, post hoc, a
+second estimate that calibrates *CNR1* on composition in normal tissue only and predicts each
+tumour from its own composition.
 
 **Results.** *CNR1* was lower in tumours in all three cohorts (pooled raw change
 -0.99 log2), but the raw changes were highly heterogeneous (I² =
@@ -33,15 +35,21 @@ survived adjustment. Of three pre-specified robustness criteria, (a) was
 not met, (b) was not met and (c) was
 met; every failing variant removed or replaced the baseline
 nervous-system panel, and removing it left an adjusted reduction of
--0.33 log2 in the pooled estimate. Against
+-0.33 log2 in the pooled estimate. Calibrated on
+normal tissue, tumours showed no clear shortfall from their predicted *CNR1* (pooled residual
+0.00 log2, 95% CI -0.22 to 0.23),
+although most tumours had less neural content than any normal sample, so both estimates
+extrapolate. Against
 healthy mucosal biopsies, a smaller adjusted reduction remained
 (-0.57 log2). In TCGA, genomically stable tumours had higher
 *CNR1* than chromosomally unstable tumours after adjustment, the association of *CNR1* with stage
 disappeared, and tumour *CNR2* tracked B-cell content.
 
-**Conclusions.** Most of the apparent loss of *CNR1* in colorectal tumours is explained by the
-loss of enteric neural and muscle tissue from the sample, not by reduced expression in tumour
-cells. Studies of *CNR1* in bulk tumour tissue should adjust for tissue composition.
+**Conclusions.** When neural content is measured, the apparent loss of *CNR1* in colorectal
+tumours is largely explained by the loss of enteric neural and muscle tissue from the sample.
+Pre-specified robustness criteria were only partly met, and bulk data cannot exclude a smaller
+loss of *CNR1* in tumour cells; single-cell or in situ studies of tumour and adjacent tissue
+would settle it. Studies of *CNR1* in bulk tumour tissue should adjust for tissue composition.
 
 ## Introduction
 
@@ -54,8 +62,8 @@ colorectal tumour growth [3]. Studies of CB1 protein in tumours gave a less cons
 with associations with prognosis that varied between subgroups of patients [4, 5].
 
 In the healthy human colon, CB1 has been detected in the epithelium, in smooth muscle and in the
-enteric nervous system [6], and single-cell expression data place *CNR1* mainly in neurons and
-perivascular cells rather than in colonic epithelial cells [7]. A tumour sample consists mainly of malignant epithelium and its stroma,
+enteric nervous system [6]. In the Human Protein Atlas single-cell data, *CNR1* is enriched in
+neurons and pericytes and is not enriched in colonic epithelial cells [7]. A tumour sample consists mainly of malignant epithelium and its stroma,
 while an adjacent-normal sample can include submucosal and muscular layers with their enteric
 plexuses. A lower *CNR1* signal in tumours could therefore reflect a difference in which tissues
 were sampled rather than a change within any cell. We are not aware of a study that has tested
@@ -131,6 +139,19 @@ as *CNR1*. If composition adjustment removed any tumour-normal difference, these
 disappear too. As a null calibration we replaced the baseline panels with
 1000 random gene sets per cohort of the same sizes, each gene matched to a
 panel gene's mean-expression decile.
+
+### Normal-calibrated prediction (post hoc)
+
+After an independent review of the draft, and so not part of the pre-specified analyses, we added
+a second estimate. Because every tumour in a pair has less neural content than its normal
+sample, the paired intercept is an extrapolation to pairs with no change in composition. As an
+alternative, we fitted *CNR1* on the composition scores in the paired normal samples only, where
+no tumour-intrinsic change can exist, predicted each paired tumour from its own scores, and took
+the mean tumour residual as the change not explained by composition. Its 95% CI is a percentile
+bootstrap over pairs (2000 resamples) that refits the calibration each time. Cohorts were pooled as above, using the
+bootstrap standard errors. For each score we report the share of tumours whose value lies
+outside the range seen in the normal samples, which shows how far the prediction
+extrapolates.
 
 ### TCGA analyses
 
@@ -220,7 +241,11 @@ change of -0.65 log2 in GSE44076 (95% CI
 -0.36) and
 -0.33 pooled (95% CI
 -0.50 to
--0.16). The single-cell reference set, which
+-0.16), or
+45% of the raw drop in GSE44076 and
+36% in GSE44861. Smooth-muscle and
+epithelial scores alone therefore leave a third to a half of the drop unexplained. The
+single-cell reference set, which
 replaces every baseline panel, the nervous-system panel included, gave
 -0.34 in GSE44076 (95% CI -0.82 to
 0.14), outside the bound although its CI included 0. Splitting
@@ -263,6 +288,25 @@ variant in each cohort and pooled; the baseline is highlighted and the shaded ba
 column share one scale; GSE104836 has its own. Bottom: positive-control genes, raw and adjusted
 change.
 
+### Calibrating on normal tissue (post hoc)
+
+The paired intercept extrapolates: tumour neural content was lower than in the matched normal
+sample in 99% of pairs in GSE44076 and
+83% in GSE44861. Calibrated on the normal
+samples alone, composition explained R² = 0.83 of *CNR1* in GSE44076
+and 0.74 in GSE44861. Tumours showed no clear shortfall from the *CNR1*
+predicted from their own composition: the mean tumour residual was 0.22 log2 in
+GSE44076 (95% CI -0.13 to 0.57),
+-0.17 in GSE44861 (-0.48 to
+0.14) and 0.00 pooled
+(-0.22 to 0.23). This estimate also extrapolates:
+86% of tumours in GSE44076
+and 26% in GSE44861 had a
+nervous-system score outside the range of the normal samples. In GSE104836 composition explained
+little of *CNR1* in the normal samples (R² = 0.25), so the
+calibration is uninformative there (-0.37, 95% CI
+-3.83 to 1.14).
+
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:
@@ -301,7 +345,8 @@ with overall survival after correction for multiple testing (repository table
 ## Discussion
 
 Across three paired cohorts, the lower *CNR1* signal in colorectal tumours was largely explained
-by differences in tissue composition between tumour and adjacent-normal samples. The adjustment
+by differences in tissue composition between tumour and adjacent-normal samples, provided that
+neural content was measured. The adjustment
 was specific: the composition scores fitted *CNR1* in normal tissue far better than random gene
 sets, random sets left the drop in place, and established epithelial tumour-normal changes
 survived the same adjustment. The robustness analyses show where the explanation comes from.
@@ -316,6 +361,18 @@ show that the composition explanation depends on measuring neural content; smoot
 epithelial scores alone do not account for the drop. We read this as evidence about which
 tissue carries the signal rather than as evidence of tumour-intrinsic loss, but the criteria
 were set before the analysis and the reader should weigh them as written.
+
+Two features of the design limit what bulk data can show. First, *CNR1* is itself expressed in
+enteric neurons, so a nervous-system score partly measures the cells that carry the *CNR1*
+signal. Adjusting for it is the composition hypothesis made explicit, but it cannot separate a
+loss of neural tissue from a loss of *CNR1* that happens to track neural content. The null gene
+sets and positive controls show that the adjustment is specific and does not erase genuine
+epithelial changes; they do not answer this point. Second, almost every tumour had less neural
+content than its normal sample, and most had less than any normal sample, so both the paired
+intercept and the normal-calibrated prediction extrapolate beyond the data. That the two
+estimates agree is reassuring but not decisive. Measuring *CNR1* within identified cell types,
+by single-cell sequencing of tumour and full-thickness adjacent tissue or by in situ
+hybridisation, would settle whether tumour epithelial cells lose *CNR1*.
 
 These results bear on earlier interpretations. Promoter methylation [1] and lower CB1 in
 tumours [2] have been taken as evidence that tumour cells silence *CNR1*. Our
@@ -335,17 +392,22 @@ The analysis uses bulk expression data, and the composition scores are proxies m
 error. Random measurement error in the scores biases the adjustment towards under-correction
 [18], so the adjusted estimates would tend to understate the share of the drop that composition
 explains; but if a marker gene itself changes in tumour cells, the bias could go in either
-direction. *CNR1* is expressed near the detection limit on some array platforms. The RNA-seq
+direction. One of the single-cell reference variants used a neuronal panel chosen by us rather
+than derived from single-cell data, and the normal-calibrated analysis was added after review
+rather than pre-specified. *CNR1* is expressed near the detection limit on some array
+platforms. The RNA-seq
 cohort is small, and the healthy-mucosa comparison is unpaired. We measured RNA, not protein,
 and did not perform experimental validation. The decisive experiment would localise *CNR1* RNA
 by in situ hybridisation in tumour and adjacent-normal sections.
 
 ## Conclusions
 
-Most of the apparent loss of *CNR1* in colorectal tumours is explained by tissue composition,
-mainly the loss of enteric neural tissue from tumour samples, rather than by reduced expression
-in tumour cells. Analyses of cannabinoid receptor genes in bulk tumour tissue should account for
-tissue composition and immune infiltration.
+When neural content is measured, the apparent loss of *CNR1* in colorectal tumours is largely
+explained by tissue composition, mainly the loss of enteric neural tissue from tumour samples.
+Pre-specified robustness criteria were only partly met, and bulk data cannot exclude a smaller
+loss of *CNR1* in tumour cells. Analyses of cannabinoid receptor genes in bulk tumour tissue
+should account for tissue composition and immune infiltration, and cell-resolved studies are
+needed to settle whether tumour cells lose *CNR1*.
 
 ## Data and code availability
 
@@ -392,7 +454,9 @@ The author declares no competing interests. This work received no funding.
 6. Wright K, et al. Differential expression of cannabinoid receptors in the human colon:
    cannabinoids promote epithelial wound healing. *Gastroenterology.* 2005.
    https://doi.org/10.1053/j.gastro.2005.05.026
-7. Karlsson M, et al. A single-cell type transcriptomics map of human tissues. *Sci Adv.* 2021.
+7. Human Protein Atlas, *CNR1* single cell type data, release 25, accessed 12 December 2026.
+   https://www.proteinatlas.org/ENSG00000118432-CNR1/single+cell. Method: Karlsson M, et al. A
+   single-cell type transcriptomics map of human tissues. *Sci Adv.* 2021.
    https://doi.org/10.1126/sciadv.abh2169
 8. Martínez-Martínez E, et al. Cannabinoids receptor type 2, CB2, expression correlates with
    human colon cancer progression and predicts patient survival. *Oncoscience.* 2015.
