@@ -12,8 +12,10 @@ working in a DevilEars repo created from this template (DevilEars/repo-template)
   that carry attribution. Enable the commit hook once per clone with
   `git config core.hooksPath .githooks`; it strips such lines before a commit is made.
 - Work on a branch and open a pull request; never push to the default branch.
-- Show the proposed change and get the owner's explicit OK before committing.
-  Agreeing with a point is not an OK.
+- Before committing, summarise the proposed change and get the owner's explicit OK:
+  `git diff --stat`, a few lines per file, and the commit message. Never paste full
+  diffs into the conversation; the owner reviews them in the editor or on GitHub.
+  Show a specific hunk only when asked. Agreeing with a point is not an OK.
 
 ## Code standards
 
