@@ -141,6 +141,14 @@ def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: 
     gs = fig.add_gridspec(2, len(cols), height_ratios=[3.2, 1.3], hspace=0.28, wspace=0.12)
     ys = np.arange(len(variants))[::-1]
     margin = criteria["margin_log2"]
+    # Criterion cohorts and the pooled column share one x-axis so their estimates can be
+    # compared by eye; any other cohort keeps its own scale and says so in its title.
+    shared = [*criteria["cohorts"], "pooled"]
+    ran = rob[rob["cohort"].isin(shared) & (rob["status"] == "ran")]
+    lo = min(ran["ci_low"].min(), -margin)
+    hi = max(ran["ci_high"].max(), margin)
+    pad = 0.05 * (hi - lo)
+    shared_xlim = (lo - pad, hi + pad)
     for j, c in enumerate(cols):
         ax = fig.add_subplot(gs[0, j])
         r = rob[rob["cohort"] == c].set_index("variant")
@@ -159,7 +167,11 @@ def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: 
         ax.axvline(0, c=GREY, lw=0.8, ls="--")
         ax.set_ylim(-0.7, len(variants) - 0.3)
         ax.set_yticks(ys, variants if j == 0 else [], fontsize=7)
+        if c in shared:
+            ax.set_xlim(*shared_xlim)
         title = "Pooled (fixed effect)" if c == "pooled" else c
+        if c not in shared:
+            title += " (own scale)"
         ax.set_title(title, fontsize=9)
         ax.set_xlabel("Adjusted CNR1 change (log2)", fontsize=7)
         ax.tick_params(axis="x", labelsize=7)
