@@ -18,10 +18,10 @@ Change in *CNR1*, tumour minus adjacent normal (log2, 95% CI):
 
 | | Raw change | Composition-adjusted | Normal-calibrated residual (post hoc) |
 |---|---|---|---|
-| GSE44076 (98 pairs) | -1.44 (-1.69 to -1.19) | 0.04 (-0.32 to 0.39) | 0.22 (-0.13 to 0.57) |
-| GSE44861 (47 pairs) | -0.38 (-0.66 to -0.11) | 0.05 (-0.14 to 0.25) | -0.17 (-0.48 to 0.14) |
-| GSE104836 (10 pairs) | -1.51 (-2.43 to -0.59) | -0.81 (-2.05 to 0.44) | uninformative (R² in normals 0.25) |
-| Pooled (fixed effect) | not pooled (I² = 0.94) | **0.03** (-0.14 to 0.19; I² = 0.28) | 0.00 (-0.22 to 0.23) |
+| GSE44076 (98 pairs) | −1.44 (−1.69 to −1.19) | 0.04 (−0.32 to 0.39) | 0.22 (−0.13 to 0.57) |
+| GSE44861 (47 pairs) | −0.38 (−0.66 to −0.11) | 0.05 (−0.14 to 0.25) | −0.17 (−0.48 to 0.14) |
+| GSE104836 (10 pairs) | −1.51 (−2.43 to −0.59) | −0.81 (−2.05 to 0.44) | uninformative (R² in normals 0.25) |
+| Pooled (fixed effect) | not pooled (I² = 0.94) | **0.03** (−0.14 to 0.19; I² = 0.28) | 0.00 (−0.22 to 0.23) |
 
 **What limits it:**
 - Of three pre-specified robustness criteria, (a) was not met, (b) was not met and (c) was met. Every failure came from variants that removed or replaced the nervous-system marker panel; without it, 45% of the raw drop remains in GSE44076.

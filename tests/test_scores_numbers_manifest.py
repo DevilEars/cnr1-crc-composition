@@ -108,3 +108,11 @@ def test_check_cohort_genes_allows_only_listed_missing_genes():
         prepare.check_cohort_genes(
             df, {"id": "c", "missing_ok": ["GPR55", "CNR1"]}, required, panel
         )
+
+
+def test_render_uses_a_true_minus_sign_for_negative_numbers_only():
+    out = numbers.render(
+        "{{a:.2f}} {{b:.0%}} {{c}} {{d}} {{e:.1g}}",
+        {"a": -0.384, "b": -0.45, "c": "-x", "d": 3, "e": 4.5e-08},
+    )
+    assert out == "\u22120.38 \u221245% -x 3 4e-08"

@@ -24,6 +24,10 @@ def render(template: str, numbers: dict) -> str:
         if key not in numbers:
             raise KeyError(f"manuscript uses {key!r}, which numbers.json does not define")
         val = numbers[key]
-        return format(val, fmt) if fmt else str(val)
+        text = format(val, fmt) if fmt else str(val)
+        # Typeset a negative number with a true minus sign (U+2212), not a hyphen
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and text.startswith("-"):
+            text = "\u2212" + text[1:]
+        return text
 
     return PLACEHOLDER.sub(sub, template)

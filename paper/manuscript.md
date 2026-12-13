@@ -25,9 +25,9 @@ second estimate that calibrates *CNR1* on composition in normal tissue only and 
 tumour from its own composition.
 
 **Results.** *CNR1* was lower in tumours in all three cohorts (pooled raw change
--0.99 log2), but the raw changes were highly heterogeneous (I² =
+−0.99 log2), but the raw changes were highly heterogeneous (I² =
 0.94). After composition adjustment the pooled change was
-0.03 log2 (95% CI -0.14 to
+0.03 log2 (95% CI −0.14 to
 0.19; I² = 0.28). Random gene
 sets did not remove the drop, and known tumour-normal changes in
 6 of 6 epithelial control genes
@@ -35,13 +35,13 @@ survived adjustment. Of three pre-specified robustness criteria, (a) was
 not met, (b) was not met and (c) was
 met; every failing variant removed or replaced the baseline
 nervous-system panel, and removing it left an adjusted reduction of
--0.33 log2 in the pooled estimate. Calibrated on
+−0.33 log2 in the pooled estimate. Calibrated on
 normal tissue, tumours showed no clear shortfall from their predicted *CNR1* (pooled residual
-0.00 log2, 95% CI -0.22 to 0.23),
+0.00 log2, 95% CI −0.22 to 0.23),
 although most tumours had less neural content than any normal sample, so both estimates
 extrapolate. Against
 healthy mucosal biopsies, a smaller adjusted reduction remained
-(-0.57 log2). In TCGA, genomically stable tumours had higher
+(−0.57 log2). In TCGA, genomically stable tumours had higher
 *CNR1* than chromosomally unstable tumours after adjustment, the association of *CNR1* with stage
 disappeared, and tumour *CNR2* tracked B-cell content.
 
@@ -178,9 +178,9 @@ In 98 paired tumour and adjacent-normal samples (GSE44076), *CNR1* was lower in
 In non-tumour tissue, *CNR1* tracked the enteric nervous-system score (Spearman ρ =
 0.55) and the smooth-muscle score (ρ = 0.49); the
 composition scores explained R² = 0.70 of its variance. The raw paired
-change was -1.44 log2 (95% CI -1.69 to
--1.19); after adjusting for the change in composition it was
-0.04 (95% CI -0.32 to
+change was −1.44 log2 (95% CI −1.69 to
+−1.19); after adjusting for the change in composition it was
+0.04 (95% CI −0.32 to
 0.39) (Figure 1).
 
 ![Figure 1](../results/figures/fig_composition.png)
@@ -191,18 +191,18 @@ change was -1.44 log2 (95% CI -1.69 to
 
 We repeated the paired analysis in GSE44861 (47 pairs, Affymetrix arrays) and
 GSE104836 (10 pairs, RNA-seq). The raw paired change in *CNR1* was
--0.38 log2 (95% CI -0.66 to
--0.11) and -1.51 (95% CI
--2.43 to -0.59); after adjusting for
+−0.38 log2 (95% CI −0.66 to
+−0.11) and −1.51 (95% CI
+−2.43 to −0.59); after adjusting for
 the change in composition it was 0.05 (95% CI
--0.14 to 0.25) and
--0.81 (95% CI -2.05 to
+−0.14 to 0.25) and
+−0.81 (95% CI −2.05 to
 0.44). In GSE44861 non-tumour tissue, the composition scores
 explained R² = 0.67 of *CNR1* variance. The raw changes differed
 markedly between cohorts (I² = 0.94; Cochran's Q p =
 4e-08), so we pooled only the adjusted changes. Across all three
 cohorts (155 pairs; fixed-effect, inverse-variance weights from each model's
-standard error), the adjusted change was 0.03 log2 (95% CI -0.14 to
+standard error), the adjusted change was 0.03 log2 (95% CI −0.14 to
 0.19; Q = 2.76,
 2 df, p = 0.25; I² =
 0.28). This residual heterogeneity comes mainly from GSE104836
@@ -236,33 +236,33 @@ pooled CIs excluded 0) and criterion (c) was met
 2 of the 2 failures in (a)
 and 1 of the 1 in (b) came
 from variants without the baseline nervous-system panel. Removing that panel left an adjusted
-change of -0.65 log2 in GSE44076 (95% CI
--0.94 to
--0.36) and
--0.33 pooled (95% CI
--0.50 to
--0.16), or
+change of −0.65 log2 in GSE44076 (95% CI
+−0.94 to
+−0.36) and
+−0.33 pooled (95% CI
+−0.50 to
+−0.16), or
 45% of the raw drop in GSE44076 and
 36% in GSE44861. Smooth-muscle and
 epithelial scores alone therefore leave a third to a half of the drop unexplained. The
 single-cell reference set, which
 replaces every baseline panel, the nervous-system panel included, gave
--0.34 in GSE44076 (95% CI -0.82 to
+−0.34 in GSE44076 (95% CI −0.82 to
 0.14), outside the bound although its CI included 0. Splitting
 the nervous-system panel into neuron and glia panels gave
--0.14 (95% CI -0.55
+−0.14 (95% CI −0.55
 to 0.28). In a post hoc summary, not part of the
 pre-specified criteria, all 34 estimates in
 GSE44076 and GSE44861 that kept the nervous-system panel stayed within the bound
 (0 failures), ranging from
--0.22 to 0.24 log2. In GSE104836
+−0.22 to 0.24 log2. In GSE104836
 (10 pairs; reported, not part of the criteria) the estimates ranged from
--1.39 to -0.18
+−1.39 to −0.18
 (17 of 20 CIs included 0).
 
 The positive controls kept their changes after adjustment in both large cohorts. In GSE44076,
-for example, *CA1* changed by -7.72 log2 before and
--6.58 after adjustment, and *CDH3* by
+for example, *CA1* changed by −7.72 log2 before and
+−6.58 after adjustment, and *CDH3* by
 3.59 and 3.56. In
 GSE104836, some controls lost significance after adjustment, consistent with that cohort's low
 precision (repository table `positive_controls.csv`).
@@ -274,9 +274,9 @@ mean expression, the real panels' non-tumour R² exceeded
 0.1% in GSE104836 (median random-set R²
 0.45, 0.24 and
 0.84). Random panels left the drop in place: the median adjusted
-change with random sets was -1.51 log2 in GSE44076,
--0.39 in GSE44861 and
--0.79 in GSE104836. In GSE104836, with
+change with random sets was −1.51 log2 in GSE44076,
+−0.39 in GSE44861 and
+−0.79 in GSE104836. In GSE104836, with
 10 normal samples, random sets fitted *CNR1* almost as well as the real
 panels, so that cohort cannot distinguish them.
 
@@ -296,23 +296,23 @@ sample in 99% of pairs in GSE44076 and
 samples alone, composition explained R² = 0.83 of *CNR1* in GSE44076
 and 0.74 in GSE44861. Tumours showed no clear shortfall from the *CNR1*
 predicted from their own composition: the mean tumour residual was 0.22 log2 in
-GSE44076 (95% CI -0.13 to 0.57),
--0.17 in GSE44861 (-0.48 to
+GSE44076 (95% CI −0.13 to 0.57),
+−0.17 in GSE44861 (−0.48 to
 0.14) and 0.00 pooled
-(-0.22 to 0.23). This estimate also extrapolates:
+(−0.22 to 0.23). This estimate also extrapolates:
 86% of tumours in GSE44076
 and 26% in GSE44861 had a
 nervous-system score outside the range of the normal samples. In GSE104836 composition explained
 little of *CNR1* in the normal samples (R² = 0.25), so the
-calibration is uninformative there (-0.37, 95% CI
--3.83 to 1.14).
+calibration is uninformative there (−0.37, 95% CI
+−3.83 to 1.14).
 
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:
--0.57 log2 (95% CI -0.86
-to -0.27), compared with a raw difference of
--0.75 log2. This comparison is unpaired and uses biopsies that
+−0.57 log2 (95% CI −0.86
+to −0.27), compared with a raw difference of
+−0.75 log2. This comparison is unpaired and uses biopsies that
 sample mainly mucosa, so it is a weaker design than the paired analysis.
 
 ### Subtype and stage in TCGA
@@ -321,7 +321,7 @@ Among 459 subtyped TCGA tumours, genomically stable tumours had higher *CNR1*
 than CIN tumours after adjustment for site, stage and composition
 (0.79 log2, 95% CI 0.45 to
 1.14); MSI tumours did not differ from CIN tumours
-(-0.16, 95% CI -0.52 to
+(−0.16, 95% CI −0.52 to
 0.20). The stage coefficient fell from
 0.20 to 0.04 (p =
 0.49) once composition was included (Figure 4).
