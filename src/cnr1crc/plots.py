@@ -86,3 +86,44 @@ def subtype_figure(tcga: pd.DataFrame, subtypes: list[str], out: Path, seed: int
     fig.savefig(out)
     plt.close(fig)
     return out
+
+
+def replication_figure(nums: dict, cohorts: list[str], out: Path) -> Path:
+    """Forest plot from numbers.json: raw and composition-adjusted paired CNR1 change per
+    cohort, and the pooled (fixed-effect) adjusted change, with 95% CIs. No pooled raw
+    point: the raw changes are too heterogeneous for a fixed-effect pool."""
+    rows = [*cohorts, "pooled"]
+    fig, ax = plt.subplots(figsize=(5.2, 0.55 * len(rows) + 1.0))
+    styles = (
+        ("paired_raw", "raw", "white", 0.15),
+        ("paired_adjusted", "composition-adjusted", BLUE, -0.15),
+    )
+    for model, label, face, dy in styles:
+        for i, c in enumerate(rows):
+            if c == "pooled" and model == "paired_raw":
+                continue
+            y = len(rows) - 1 - i + (dy if c != "pooled" else 0)
+            k = f"{c}.{model}"
+            ax.plot([nums[f"{k}.ci_low"], nums[f"{k}.ci_high"]], [y, y], c=BLUE, lw=1.2)
+            marker = "D" if c == "pooled" else "o"
+            lab = label if i == 0 else None
+            ax.plot(nums[f"{k}.coef"], y, marker, c=BLUE, mfc=face, ms=5, label=lab)
+    ax.axvline(0, c=GREY, lw=0.8, ls="--")
+    ax.axhline(0.5, c=GREY, lw=0.5)
+    note = (
+        f"raw I² {nums['pooled.paired_raw.i2']:.2f}; "
+        f"adjusted I² {nums['pooled.paired_adjusted.i2']:.2f}, "
+        f"p = {nums['pooled.paired_adjusted.q_p']:.2f}"
+    )
+    ax.text(0.02, 0, note, transform=ax.get_yaxis_transform(), va="center", fontsize=7)
+    labels = [f"{c} ({nums[f'{c}.n_pairs']} pairs)" for c in cohorts]
+    ax.set_yticks(range(len(rows))[::-1], [*labels, "Pooled adjusted (fixed effect)"])
+    ax.set(
+        xlabel="CNR1 change, tumour \u2212 adjacent normal (log2), 95% CI",
+        ylim=(-0.6, len(rows) + 0.2),  # headroom for the legend
+    )
+    ax.legend(frameon=False, fontsize=7, loc="upper left", ncols=2)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out)
+    plt.close(fig)
+    return out

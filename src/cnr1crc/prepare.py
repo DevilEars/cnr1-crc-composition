@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -13,13 +14,22 @@ from cnr1crc import DATA_RAW
 
 
 def parse_soft(
-    path: Path, genes: set[str], symbol_column: str
+    path: Path,
+    genes: set[str],
+    symbol_column: str,
+    aliases: dict[str, str] | None = None,
+    platform: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Stream a GEO SOFT family file, keeping only probes for `genes`.
+
+    `aliases` maps a platform's gene symbol to the symbol used in `genes` (for platforms
+    annotated with withdrawn symbols). With `platform`, only that platform's table and
+    samples are read.
 
     Returns (values: samples x probes, sample metadata: samples x characteristics) and,
     as `values.attrs["probe_gene"]`, the probe-to-gene map.
     """
+    aliases = aliases or {}
     probe_gene: dict[str, str] = {}
     values: dict[str, dict[str, float]] = {}
     meta: dict[str, dict[str, str]] = {}
@@ -27,10 +37,15 @@ def parse_soft(
     with gzip.open(path, "rt", errors="replace") as f:
         for line in f:
             if line.startswith("^PLATFORM"):
-                section = "platform"
+                gpl = line.split("=", 1)[1].strip()
+                section = "platform" if platform in (None, gpl) else "other"
             elif line.startswith("^SAMPLE"):
                 section, sample = "sample", line.split("=", 1)[1].strip()
                 values[sample], meta[sample] = {}, {}
+            elif section == "sample" and line.startswith("!Sample_platform_id"):
+                if platform not in (None, line.split("=", 1)[1].strip()):
+                    del values[sample], meta[sample]
+                    section = "other"
             elif section == "sample" and line.startswith("!Sample_characteristics_ch1"):
                 text = line.split("=", 1)[1].strip()
                 if ": " in text:
@@ -47,9 +62,11 @@ def parse_soft(
             elif mode == "rows":
                 parts = line.rstrip("\n").split("\t")
                 if section == "platform":
-                    if sym_idx is not None and sym_idx < len(parts) and parts[sym_idx] in genes:
-                        probe_gene[parts[0]] = parts[sym_idx]
-                elif parts[0] in probe_gene:
+                    if sym_idx is not None and sym_idx < len(parts):
+                        symbol = aliases.get(parts[sym_idx], parts[sym_idx])
+                        if symbol in genes:
+                            probe_gene[parts[0]] = symbol
+                elif section == "sample" and parts[0] in probe_gene:
                     values[sample][parts[0]] = float(parts[1])
     vals = pd.DataFrame(values).T
     vals.attrs["probe_gene"] = probe_gene
@@ -70,7 +87,13 @@ def best_probe_per_gene(values: pd.DataFrame, probe_gene: dict[str, str]) -> pd.
 
 
 def prepare_geo_cohort(cohort: dict, genes: list[str], soft_path: Path) -> pd.DataFrame:
-    vals, meta = parse_soft(soft_path, set(genes), cohort["gene_symbol_column"])
+    vals, meta = parse_soft(
+        soft_path,
+        set(genes),
+        cohort["gene_symbol_column"],
+        aliases=cohort.get("symbol_aliases"),
+        platform=cohort.get("platform"),
+    )
     expr = best_probe_per_gene(vals, vals.attrs["probe_gene"])
     labels = {v: k for k, v in cohort["labels"].items()}
     df = expr.join(meta)
@@ -79,6 +102,62 @@ def prepare_geo_cohort(cohort: dict, genes: list[str], soft_path: Path) -> pd.Da
     df.index.name = "sample"
     df.attrs["probes"] = expr.attrs["probes"]
     return df
+
+
+TRANSFORMS = {"none": lambda x: x, "log2_plus_1": lambda x: np.log2(x.clip(lower=0) + 1)}
+
+
+def prepare_table_cohort(cohort: dict, genes: list[str], table_path: Path) -> pd.DataFrame:
+    """A gene x sample expression table (e.g. RNA-seq TPM from GEO supplementary files).
+
+    The first column is the gene symbol. Sample columns are matched by the cohort's
+    `sample_column_regex`, whose named groups `pair` and `type` give the pair id and the
+    sample-type code (mapped to a group through `type_codes`); other columns are ignored.
+    A symbol listed more than once keeps its row with the highest mean, as for probes.
+    """
+    raw = pd.read_csv(table_path, sep="\t", index_col=0)
+    pattern = re.compile(cohort["sample_column_regex"])
+    codes = {v: k for k, v in cohort["type_codes"].items()}
+    samples = {c: m for c in raw.columns if (m := pattern.match(str(c)))}
+    if not samples:
+        raise ValueError(f"{cohort['id']}: no column matches {pattern.pattern!r}")
+    aliases = cohort.get("symbol_aliases") or {}
+    sym = raw.index.astype(str).map(lambda g: aliases.get(g, g))
+    vals = raw.loc[sym.isin(genes), list(samples)].astype(float)
+    vals.index = sym[sym.isin(genes)]
+    order = vals.mean(axis=1).to_numpy().argsort(kind="stable")[::-1]  # highest mean first
+    vals = vals.iloc[order]
+    vals = vals[~vals.index.duplicated()]
+    df = TRANSFORMS[cohort.get("transform", "none")](vals.T).sort_index(axis=1)
+    df["group"] = [codes.get(samples[c]["type"]) for c in df.index]
+    df["pair_id"] = [samples[c]["pair"] for c in df.index]
+    df.index.name = "sample"
+    return df
+
+
+def check_cohort_genes(
+    df: pd.DataFrame, cohort: dict, required: list[str], panel_genes: set[str]
+) -> list[str]:
+    """Fail unless every required gene is present or listed in the cohort's `missing_ok`.
+
+    `missing_ok` may not list a panel gene (a platform that names a panel gene differently
+    needs a `symbol_aliases` entry), nor a gene that is present. Returns the absent genes.
+    """
+    cid, ok = cohort["id"], set(cohort.get("missing_ok") or [])
+    if ok & panel_genes:
+        raise ValueError(
+            f"{cid}: missing_ok lists panel genes {sorted(ok & panel_genes)}; "
+            "panel genes must be present, mapped through symbol_aliases if renamed"
+        )
+    absent = [g for g in required if g not in df.columns]
+    if unexpected := sorted(set(absent) - ok):
+        raise ValueError(
+            f"{cid}: genes missing from expression data: {unexpected}; list them in the "
+            "cohort's missing_ok (or symbol_aliases, if renamed) in config.yaml"
+        )
+    if stale := sorted(ok - set(absent)):
+        raise ValueError(f"{cid}: missing_ok lists genes that are present: {stale}")
+    return absent
 
 
 def _load_json(path: Path):

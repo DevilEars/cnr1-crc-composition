@@ -35,6 +35,7 @@ $(PAPER): scripts/05_render_paper.py paper/manuscript.template.md $(NUMBERS)
 
 check:
 	uv run ruff check .
+	uv run ruff format --check .
 	uv run pytest
 	uv run pip-audit --skip-editable
 

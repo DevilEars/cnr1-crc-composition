@@ -12,12 +12,22 @@ def main() -> None:
     tables.mkdir(parents=True, exist_ok=True)
     nums: dict = {}
 
-    # Paired array cohorts: claims C1, C2
+    # Paired cohorts: claims C1, C2; replication and pooling (analysis A)
     array_scores = list(cfg["panels"]["array"])
+    replication = []
     for cohort in cfg["cohorts"]:
         cid = cohort["id"]
         df = pd.read_parquet(DATA_PROCESSED / f"{cid}.parquet")
-        pt = models.paired_tests(df, cann)
+        # Genes absent from a platform must be listed in missing_ok (checked in prepare);
+        # the BH family for the tumour-normal tests is then the remaining genes.
+        not_tested = [g for g in cann if g in (cohort.get("missing_ok") or [])]
+        tested = [g for g in cann if g not in not_tested]
+        if not_tested:
+            print(
+                f"{cid}: tumour-normal tests and BH correction over {len(tested)} of "
+                f"{len(cann)} genes; not on platform: {not_tested}"
+            )
+        pt = models.paired_tests(df, tested)
         pt.to_csv(tables / f"{cid}_tumour_vs_normal.csv", index=False)
         comp = models.composition_models(df, "CNR1", array_scores)
         comp.to_csv(tables / f"{cid}_cnr1_composition.csv", index=False)
@@ -32,8 +42,40 @@ def main() -> None:
         nums[f"{cid}.rho_smooth"] = c.loc["nontumour_spearman_smooth_muscle", "coef"]
         for m in ("paired_raw", "paired_adjusted", "vs_mucosa_raw", "vs_mucosa_adjusted"):
             if m in c.index:
-                for k in ("coef", "ci_low", "ci_high", "p"):
+                for k in ("coef", "se", "ci_low", "ci_high", "p"):
                     nums[f"{cid}.{m}.{k}"] = c.loc[m, k]
+        nums[f"{cid}.n_genes_tested"] = len(tested)
+        for m in ("paired_raw", "paired_adjusted"):
+            replication.append(
+                {
+                    "cohort": cid,
+                    "model": m,
+                    **c.loc[m].dropna().to_dict(),
+                    "genes_tested": len(tested),
+                    "genes_not_on_platform": " ".join(not_tested),
+                }
+            )
+
+    # Fixed-effect inverse-variance pooling from each model's own standard error
+    rep = pd.DataFrame(replication)
+    nums["pooled.cohorts"] = ", ".join(rep["cohort"].unique())
+    nums["pooled.n_pairs"] = int(rep.loc[rep["model"] == "paired_raw", "n"].sum())
+    pooled_rows = []
+    for m in ("paired_raw", "paired_adjusted"):
+        r = rep["model"] == m
+        pooled = models.fixed_effect_pool(rep.loc[r, "coef"], rep.loc[r, "se"])
+        rep.loc[r, "q_contrib"] = pooled.pop("q_contrib")
+        for cid, qc in zip(rep.loc[r, "cohort"], rep.loc[r, "q_contrib"], strict=True):
+            nums[f"{cid}.{m}.q_contrib"] = qc
+        pooled_rows.append({"cohort": "pooled", "model": m, "n": rep.loc[r, "n"].sum(), **pooled})
+        for k, v in pooled.items():
+            nums[f"pooled.{m}.{k}"] = v
+    rep = pd.concat([rep, pd.DataFrame(pooled_rows)], ignore_index=True)
+    cols = ["cohort", "model", "n", "coef", "se", "ci_low", "ci_high", "p", "r2", "q_contrib"]
+    cols += ["k", "q", "q_df", "q_p", "i2", "genes_tested", "genes_not_on_platform"]
+    counts = ["n", "k", "q_df", "genes_tested"]
+    rep[counts] = rep[counts].astype("Int64")
+    rep[cols].to_csv(tables / "cnr1_composition_replication.csv", index=False)
 
     # TCGA: claims C3 to C6
     tcga = pd.read_parquet(DATA_PROCESSED / "tcga.parquet")

@@ -1,5 +1,7 @@
 """Step 4: draw figures into results/figures/."""
 
+import json
+
 import pandas as pd
 
 from cnr1crc import DATA_PROCESSED, RESULTS, config, plots
@@ -17,6 +19,9 @@ def main() -> None:
     plots.subtype_figure(
         sub, ["CIN", "MSI", "GS", "POLE"], figs / "fig_cnr1_subtype.png", cfg["seed"]
     )
+    nums = json.loads((RESULTS / "numbers.json").read_text(encoding="utf-8"))
+    cohorts = [c["id"] for c in cfg["cohorts"]]
+    plots.replication_figure(nums, cohorts, figs / "fig_replication.png")
     print("figures written to results/figures/")
 
 

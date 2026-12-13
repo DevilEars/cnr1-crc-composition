@@ -19,6 +19,29 @@ change was -1.44 log2 (95% CI -1.69 to
 0.04 (95% CI -0.32 to
 0.39).
 
+### Replication in two further paired cohorts
+
+We repeated the paired analysis in GSE44861 (47 pairs, Affymetrix arrays) and
+GSE104836 (10 pairs, RNA-seq). The raw paired change in *CNR1* was
+-0.38 log2 (95% CI -0.66 to
+-0.11) and -1.51 (95% CI
+-2.43 to -0.59); after adjusting for
+the change in composition it was 0.05 (95% CI
+-0.14 to 0.25) and
+-0.81 (95% CI -2.05 to
+0.44). In GSE44861 non-tumour tissue, the composition scores
+explained R² = 0.67 of *CNR1* variance. The raw changes differed
+markedly between cohorts (I² = 0.94; Cochran's Q p =
+4e-08), so we pooled only the adjusted changes. Across all three
+cohorts (155 pairs; fixed-effect, inverse-variance weights from each model's
+standard error), the adjusted change was 0.03 log2 (95% CI -0.14 to
+0.19; Q = 2.76,
+2 df, p = 0.25; I² =
+0.28). This residual heterogeneity comes mainly from GSE104836
+(10 pairs), which contributes 2.68 of
+Q; its adjusted estimate is the least precise of the three (SE
+0.51 log2).
+
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:

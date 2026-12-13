@@ -34,3 +34,77 @@ def test_manifest_records_and_detects_changes(tmp_path):
     assert manifest.is_current(f, manifest=mf)
     f.write_text("changed")
     assert not manifest.is_current(f, manifest=mf)
+
+
+def test_mean_score_fails_on_missing_panel_gene():
+    expr = pd.DataFrame({"A": [1.0], "B": [2.0]})
+    with pytest.raises(ValueError, match="symbol_aliases"):
+        scores.mean_score(expr, {"ab": ["A", "MISSING"]})
+
+
+def _gz(tmp_path, name, text):
+    import gzip
+
+    p = tmp_path / name
+    with gzip.open(p, "wt") as f:
+        f.write(text)
+    return p
+
+
+def test_parse_soft_maps_aliases_and_filters_platform(tmp_path):
+    soft = _gz(
+        tmp_path,
+        "x_family.soft.gz",
+        "^PLATFORM = GPL1\n!platform_table_begin\nID\tGene Symbol\n"
+        "p1\tTACSTD1\np2\tCDH1\np3\tOTHER\n!platform_table_end\n"
+        "^PLATFORM = GPL2\n!platform_table_begin\nID\tGene Symbol\nq1\tCDH1\n"
+        "!platform_table_end\n"
+        "^SAMPLE = S1\n!Sample_platform_id = GPL1\n!Sample_characteristics_ch1 = tissue: Tumor\n"
+        "!sample_table_begin\nID_REF\tVALUE\np1\t7.5\np2\t9.0\np3\t1.0\n!sample_table_end\n"
+        "^SAMPLE = S2\n!Sample_platform_id = GPL2\n"
+        "!sample_table_begin\nID_REF\tVALUE\nq1\t3.0\n!sample_table_end\n",
+    )
+    vals, meta = prepare.parse_soft(
+        soft, {"EPCAM", "CDH1"}, "Gene Symbol", aliases={"TACSTD1": "EPCAM"}, platform="GPL1"
+    )
+    assert vals.attrs["probe_gene"] == {"p1": "EPCAM", "p2": "CDH1"}
+    assert list(vals.index) == ["S1"] and vals.loc["S1", "p1"] == 7.5
+    assert meta.loc["S1", "tissue"] == "Tumor"
+
+
+def test_prepare_table_cohort_parses_pairs_and_log_transforms(tmp_path):
+    table = _gz(
+        tmp_path,
+        "t.txt.gz",
+        "gene\tPos\tX1C_COUNT\tX1C_TPM\tX1N_TPM\tX22C_TPM\tX22N_TPM\n"
+        "CNR1\tchr6\t5\t0\t1\t3\t7\n"
+        "CNR1\tchr6\t5\t0\t0\t0\t0\n"  # duplicate symbol, lower mean: dropped
+        "OTHER\tchr1\t5\t9\t9\t9\t9\n",
+    )
+    cohort = {
+        "id": "T",
+        "sample_column_regex": r"^X(?P<pair>.+?)(?P<type>[CN])_TPM$",
+        "type_codes": {"tumour": "C", "normal": "N"},
+        "transform": "log2_plus_1",
+    }
+    df = prepare.prepare_table_cohort(cohort, ["CNR1"], table)
+    assert sorted(df.index) == ["X1C_TPM", "X1N_TPM", "X22C_TPM", "X22N_TPM"]
+    assert df.loc["X22N_TPM", "CNR1"] == pytest.approx(3.0)  # log2(7 + 1)
+    assert df.loc["X22C_TPM", "group"] == "tumour" and df.loc["X22C_TPM", "pair_id"] == "22"
+    assert df.loc["X1N_TPM", "group"] == "normal"
+
+
+def test_check_cohort_genes_allows_only_listed_missing_genes():
+    df = pd.DataFrame({"CNR1": [1.0], "DES": [1.0]})
+    required, panel = ["CNR1", "GPR55", "DES"], {"DES"}
+    assert prepare.check_cohort_genes(
+        df, {"id": "c", "missing_ok": ["GPR55"]}, required, panel
+    ) == ["GPR55"]
+    with pytest.raises(ValueError, match="GPR55"):
+        prepare.check_cohort_genes(df, {"id": "c"}, required, panel)
+    with pytest.raises(ValueError, match="panel genes"):
+        prepare.check_cohort_genes(df, {"id": "c", "missing_ok": ["DES"]}, required, panel)
+    with pytest.raises(ValueError, match="present"):
+        prepare.check_cohort_genes(
+            df, {"id": "c", "missing_ok": ["GPR55", "CNR1"]}, required, panel
+        )

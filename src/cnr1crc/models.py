@@ -16,7 +16,13 @@ def bh(p: pd.Series) -> np.ndarray:
 
 def _coef(fit, term: str) -> dict:
     ci = fit.conf_int().loc[term]
-    return {"coef": fit.params[term], "ci_low": ci[0], "ci_high": ci[1], "p": fit.pvalues[term]}
+    return {
+        "coef": fit.params[term],
+        "se": fit.bse[term],
+        "ci_low": ci[0],
+        "ci_high": ci[1],
+        "p": fit.pvalues[term],
+    }
 
 
 # ---------- paired array cohorts ----------
@@ -91,6 +97,39 @@ def composition_models(df: pd.DataFrame, gene: str, scores: list[str]) -> pd.Dat
             {"model": "vs_mucosa_adjusted", "n": int(adj_m.nobs), **_coef(adj_m, "is_tumour")}
         )
     return pd.DataFrame(rows)
+
+
+def fixed_effect_pool(coef, se) -> dict:
+    """Fixed-effect inverse-variance pooled estimate across studies, with Cochran's Q and I^2.
+
+    `se` must be each study's own standard error (e.g. a fitted model's), not one derived
+    from a CI: for small-sample t-based CIs, width / 3.92 overstates it. Weights are
+    1/se^2; the pooled CI and p use the normal distribution. I^2 = (Q - df) / Q, floored
+    at 0 (0 when Q is 0). `q_contrib` holds each study's share of Q, in input order.
+    """
+    b, s = np.asarray(coef, dtype=float), np.asarray(se, dtype=float)
+    if b.shape != s.shape or b.size < 1 or not (s > 0).all():
+        raise ValueError("need matching, non-empty estimates and positive standard errors")
+    w = 1 / s**2
+    est = float((w * b).sum() / w.sum())
+    se_pooled = float(np.sqrt(1 / w.sum()))
+    z = stats.norm.ppf(0.975)
+    contrib = w * (b - est) ** 2
+    q = float(contrib.sum())
+    df = b.size - 1
+    return {
+        "k": int(b.size),
+        "coef": est,
+        "se": se_pooled,
+        "ci_low": est - z * se_pooled,
+        "ci_high": est + z * se_pooled,
+        "p": float(2 * stats.norm.sf(abs(est / se_pooled))),
+        "q": q,
+        "q_df": df,
+        "q_p": float(stats.chi2.sf(q, df)) if df > 0 else np.nan,
+        "i2": max(0.0, (q - df) / q) if q > 0 else 0.0,
+        "q_contrib": contrib,
+    }
 
 
 # ---------- TCGA ----------
