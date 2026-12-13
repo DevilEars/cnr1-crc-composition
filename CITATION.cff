@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+type: software
+title: "Tissue composition largely explains the apparent loss of CNR1 in colorectal cancer"
+abstract: >-
+  Reproducible re-analysis of CNR1 and CNR2 expression in colorectal cancer, testing how
+  much of the tumour-normal difference in CNR1 is explained by tissue composition.
+authors:
+  - family-names: Neethling
+    given-names: De Villiers
+    orcid: "https://orcid.org/0009-0008-3955-6395"
+version: v1.0.0-preprint
+date-released: "2026-12-13"
+repository-code: "https://github.com/DevilEars/cnr1-crc-composition"
+license: MIT
+keywords:
+  - colorectal cancer
+  - CNR1
+  - cannabinoid receptor
+  - tissue composition
+  - gene expression

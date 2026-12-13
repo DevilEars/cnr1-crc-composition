@@ -1,6 +1,6 @@
 # Tissue composition largely explains the apparent loss of *CNR1* in colorectal cancer
 
-De Villiers Neethling, independent researcher, South Africa
+De Villiers Neethling ([ORCID 0009-0008-3955-6395](https://orcid.org/0009-0008-3955-6395)), independent researcher, South Africa
 
 <!-- Values in double braces are filled from results/numbers.json by
 scripts/05_render_paper.py. Edit this template, never paper/manuscript.md, and never type a
