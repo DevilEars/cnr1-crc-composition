@@ -1,5 +1,11 @@
 # Paper plan: CNR1 and CNR2 in colorectal cancer
 
+> **Status (13 December 2026):** this is the original research plan, kept as a record of what
+> was planned before the analyses were run. Analyses A (replication) and C (robustness) are
+> done; B was done only as a Human Protein Atlas lookup; D, E and F are not done. The current
+> results and claims are in [`manuscript.md`](manuscript.md), which supersedes this plan.
+
+
 ## Working title
 
 Tissue composition, not tumour-intrinsic silencing, explains most of the apparent loss of *CNR1* in colorectal cancer

@@ -30,9 +30,9 @@ working in a DevilEars repo created from this template (DevilEars/repo-template)
 - The bootstrap commit was the only direct commit to `main`.
 - Raw and processed data are never committed. `make fetch` records every download in
   `data/raw/MANIFEST.json`; `data/README.md` lists sources and terms.
-- Every number in `paper/manuscript.md` comes from `results/numbers.json` via
-  `scripts/05_render_paper.py`. Edit `paper/manuscript.template.md`, never the rendered file,
-  and never type a result by hand.
+- Every number in `paper/manuscript.md` and `README.md` comes from `results/numbers.json` via
+  `scripts/05_render_paper.py`. Edit `paper/manuscript.template.md` and `README.template.md`,
+  never the rendered files, and never type a result by hand.
 - Analyses change through `config.yaml` (cohorts, gene sets, marker panels, seed), not by
   copying scripts. A new cohort is a config entry.
 - New model code gets a test on simulated data with a known answer.

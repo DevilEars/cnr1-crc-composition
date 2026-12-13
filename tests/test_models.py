@@ -181,3 +181,39 @@ def test_normal_calibrated_outside_range_share_exact():
     assert r["nervous_system.share_tumours_outside_normal_range"] == 0.5
     assert r["nervous_system.share_pairs_lower"] == 0.5
     assert r["coef"] == pytest.approx(0.0, abs=1e-9)  # CNR1 = score exactly: no residual
+
+
+def _extrapolating_cohort(n, effect, seed):
+    """Every tumour's nervous score lies below every normal's (normals 4.5 to 5.5, tumours
+    1 to 3), as in the real cohorts; CNR1 = 2 + 0.8 * nervous + effect * tumour + noise."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for i in range(n):
+        for group, lo, hi in (("normal", 4.5, 5.5), ("tumour", 1.0, 3.0)):
+            ens = rng.uniform(lo, hi)
+            cnr1 = 2 + 0.8 * ens + (effect if group == "tumour" else 0) + rng.normal(0, 0.2)
+            rows.append({"group": group, "pair_id": f"p{i}", "nervous_system": ens, "CNR1": cnr1})
+    return pd.DataFrame(rows)
+
+
+@pytest.mark.parametrize("effect", [0.0, -0.5])
+def test_normal_calibrated_when_every_tumour_is_outside_the_normal_range(effect):
+    """With a correct linear model the extrapolated estimate is still unbiased, and its
+    bootstrap CI widens to reflect the extrapolation; across 200 simulated cohorts the 95%
+    percentile CI covers the true effect in at least 90% of them."""
+    r = models.normal_calibrated(
+        _extrapolating_cohort(500, effect, 3), "CNR1", ["nervous_system"], n_boot=300, seed=1
+    )
+    assert r["nervous_system.share_tumours_outside_normal_range"] == 1.0
+    assert r["coef"] == pytest.approx(effect, abs=0.1)
+    covered = 0
+    for s in range(200):
+        c = models.normal_calibrated(
+            _extrapolating_cohort(60, effect, 100 + s),
+            "CNR1",
+            ["nervous_system"],
+            n_boot=200,
+            seed=s,
+        )
+        covered += c["ci_low"] <= effect <= c["ci_high"]
+    assert covered >= 180
