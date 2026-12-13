@@ -127,3 +127,73 @@ def replication_figure(nums: dict, cohorts: list[str], out: Path) -> Path:
     fig.savefig(out)
     plt.close(fig)
     return out
+
+
+def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: Path) -> Path:
+    """Top: composition-adjusted CNR1 change with 95% CI for every variant, per cohort and
+    pooled (baseline highlighted; shaded band = criterion (a) margin in its cohorts).
+    Bottom: positive-control genes, raw vs adjusted change, per cohort."""
+    cohorts = [c for c in dict.fromkeys(rob["cohort"]) if c != "pooled"]
+    cols = [*cohorts, "pooled"]
+    variants = list(dict.fromkeys(rob["variant"]))
+    fam = rob.drop_duplicates("variant").set_index("variant")["family"]
+    fig = plt.figure(figsize=(10, 9.5))
+    gs = fig.add_gridspec(2, len(cols), height_ratios=[3.2, 1.3], hspace=0.28, wspace=0.12)
+    ys = np.arange(len(variants))[::-1]
+    margin = criteria["margin_log2"]
+    for j, c in enumerate(cols):
+        ax = fig.add_subplot(gs[0, j])
+        r = rob[rob["cohort"] == c].set_index("variant")
+        if c in criteria["cohorts"]:
+            ax.axvspan(-margin, margin, color=GREY, alpha=0.12, lw=0)
+        for y, v in zip(ys, variants, strict=True):
+            if v not in r.index or r.loc[v, "status"] != "ran":
+                ax.text(0, y, "skipped", fontsize=6, color=GREY, ha="center", va="center")
+                continue
+            col, ms = (ORANGE, 5.5) if v == "baseline" else (BLUE, 3.5)
+            ax.plot([r.loc[v, "ci_low"], r.loc[v, "ci_high"]], [y, y], c=col, lw=1)
+            ax.plot(r.loc[v, "coef"], y, "D" if c == "pooled" else "o", c=col, ms=ms)
+        for k in range(1, len(variants)):  # rule between variant families
+            if fam[variants[k]] != fam[variants[k - 1]]:
+                ax.axhline(ys[k] + 0.5, c=GREY, lw=0.4)
+        ax.axvline(0, c=GREY, lw=0.8, ls="--")
+        ax.set_ylim(-0.7, len(variants) - 0.3)
+        ax.set_yticks(ys, variants if j == 0 else [], fontsize=7)
+        title = "Pooled (fixed effect)" if c == "pooled" else c
+        ax.set_title(title, fontsize=9)
+        ax.set_xlabel("Adjusted CNR1 change (log2)", fontsize=7)
+        ax.tick_params(axis="x", labelsize=7)
+
+    genes = list(dict.fromkeys(pc["gene"]))
+    gy = np.arange(len(genes))[::-1]
+    for j, c in enumerate(cohorts):
+        ax = fig.add_subplot(gs[1, j])
+        p = pc[pc["cohort"] == c].set_index("gene")
+        for y, g in zip(gy, genes, strict=True):
+            if not p.loc[g, "on_platform"]:
+                ax.text(0, y, "not on platform", fontsize=6, color=GREY, ha="center")
+                continue
+            for lab, face, dy in (("raw", "white", 0.17), ("adjusted", BLUE, -0.17)):
+                lo, hi = p.loc[g, f"{lab}_ci_low"], p.loc[g, f"{lab}_ci_high"]
+                ax.plot([lo, hi], [y + dy, y + dy], c=BLUE, lw=1)
+                ax.plot(p.loc[g, f"{lab}_coef"], y + dy, "o", c=BLUE, mfc=face, ms=4)
+        ax.axvline(0, c=GREY, lw=0.8, ls="--")
+        labels = [f"{g} ({p.loc[g, 'expected']})" for g in genes]
+        ax.set_yticks(gy, labels if j == 0 else [], fontsize=7)
+        ax.set_title(f"Positive controls, {c}", fontsize=8)
+        ax.set_xlabel("Tumour − normal change (log2)", fontsize=7)
+        ax.tick_params(axis="x", labelsize=7)
+    key = fig.add_subplot(gs[1, len(cols) - 1])
+    key.axis("off")
+    handles = [
+        plt.Line2D([], [], c=ORANGE, marker="o", ms=5.5, label="baseline panels"),
+        plt.Line2D([], [], c=BLUE, marker="o", ms=3.5, label="variant"),
+        plt.Line2D([], [], c=BLUE, marker="o", mfc="white", ms=4, label="control: raw"),
+        plt.Line2D([], [], c=BLUE, marker="o", ms=4, label="control: adjusted"),
+        plt.Rectangle((0, 0), 1, 1, color=GREY, alpha=0.12, label=f"±{margin} log2 (a)"),
+    ]
+    key.legend(handles=handles, frameon=False, fontsize=7, loc="center left")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out)
+    plt.close(fig)
+    return out

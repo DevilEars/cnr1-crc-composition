@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import re
@@ -104,11 +105,100 @@ def prepare_geo_cohort(cohort: dict, genes: list[str], soft_path: Path) -> pd.Da
     return df
 
 
+def parse_soft_matrix(
+    path: Path,
+    symbol_column: str,
+    aliases: dict[str, str] | None = None,
+    platform: str | None = None,
+) -> tuple[pd.DataFrame, dict[str, str], pd.DataFrame]:
+    """Every annotated probe of a GEO SOFT family file, as a samples x probes matrix.
+
+    Same parsing rules as `parse_soft` (aliases, platform filter, a probe kept only when
+    its symbol column holds one symbol), but values go into one array per sample so a
+    whole platform fits in memory. Returns (values, probe -> gene map, sample metadata).
+    """
+    aliases = aliases or {}
+    probe_gene: dict[str, str] = {}
+    probe_idx: dict[str, int] = {}
+    values: dict[str, np.ndarray] = {}
+    meta: dict[str, dict[str, str]] = {}
+    section, sample, mode, sym_idx = None, None, None, None
+    with gzip.open(path, "rt", errors="replace") as f:
+        for line in f:
+            if line.startswith("^PLATFORM"):
+                gpl = line.split("=", 1)[1].strip()
+                section = "platform" if platform in (None, gpl) else "other"
+            elif line.startswith("^SAMPLE"):
+                section, sample = "sample", line.split("=", 1)[1].strip()
+                values[sample] = np.full(len(probe_idx), np.nan)
+                meta[sample] = {}
+            elif section == "sample" and line.startswith("!Sample_platform_id"):
+                if platform not in (None, line.split("=", 1)[1].strip()):
+                    del values[sample], meta[sample]
+                    section = "other"
+            elif section == "sample" and line.startswith("!Sample_characteristics_ch1"):
+                text = line.split("=", 1)[1].strip()
+                if ": " in text:
+                    key, val = text.split(": ", 1)
+                    meta[sample][key] = val
+            elif line.startswith(("!platform_table_begin", "!sample_table_begin")):
+                mode = "header"
+            elif line.startswith(("!platform_table_end", "!sample_table_end")):
+                mode = None
+            elif mode == "header":
+                header = line.rstrip("\n").split("\t")
+                sym_idx = header.index(symbol_column) if symbol_column in header else None
+                mode = "rows"
+            elif mode == "rows":
+                parts = line.rstrip("\n").split("\t")
+                if section == "platform":
+                    if sym_idx is not None and sym_idx < len(parts):
+                        symbol = aliases.get(parts[sym_idx], parts[sym_idx])
+                        if symbol and "///" not in symbol:
+                            probe_gene[parts[0]] = symbol
+                            probe_idx[parts[0]] = len(probe_idx)
+                elif section == "sample" and parts[0] in probe_idx:
+                    with contextlib.suppress(ValueError):  # empty value: left missing
+                        values[sample][probe_idx[parts[0]]] = float(parts[1])
+    vals = pd.DataFrame(
+        np.vstack(list(values.values())), index=list(values), columns=list(probe_idx)
+    )
+    return vals, probe_gene, pd.DataFrame(meta).T
+
+
+def collapse_probes(values: pd.DataFrame, probe_gene: dict[str, str]) -> pd.DataFrame:
+    """Vectorised `best_probe_per_gene` for whole platforms: each gene keeps its probe with
+    the highest mean signal (first in platform order on ties)."""
+    means = values.mean()
+    genes = pd.Series(probe_gene).reindex(values.columns)
+    best = means.groupby(genes.to_numpy(), sort=True).idxmax().dropna()
+    out = values[best.to_numpy()].copy()
+    out.columns = best.index
+    return out
+
+
+def prepare_geo_cohort_all_genes(cohort: dict, soft_path: Path) -> pd.DataFrame:
+    """Like `prepare_geo_cohort`, for every gene on the platform (robustness analyses)."""
+    vals, probe_gene, meta = parse_soft_matrix(
+        soft_path,
+        cohort["gene_symbol_column"],
+        aliases=cohort.get("symbol_aliases"),
+        platform=cohort.get("platform"),
+    )
+    df = collapse_probes(vals, probe_gene)
+    labels = {v: k for k, v in cohort["labels"].items()}
+    df["group"] = meta[cohort["sample_type_field"]].map(labels)
+    df["pair_id"] = meta[cohort["pair_field"]]
+    df.index.name = "sample"
+    return df
+
+
 TRANSFORMS = {"none": lambda x: x, "log2_plus_1": lambda x: np.log2(x.clip(lower=0) + 1)}
 
 
-def prepare_table_cohort(cohort: dict, genes: list[str], table_path: Path) -> pd.DataFrame:
+def prepare_table_cohort(cohort: dict, genes: list[str] | None, table_path: Path) -> pd.DataFrame:
     """A gene x sample expression table (e.g. RNA-seq TPM from GEO supplementary files).
+    With `genes` None, every gene in the table is kept.
 
     The first column is the gene symbol. Sample columns are matched by the cohort's
     `sample_column_regex`, whose named groups `pair` and `type` give the pair id and the
@@ -123,8 +213,9 @@ def prepare_table_cohort(cohort: dict, genes: list[str], table_path: Path) -> pd
         raise ValueError(f"{cohort['id']}: no column matches {pattern.pattern!r}")
     aliases = cohort.get("symbol_aliases") or {}
     sym = raw.index.astype(str).map(lambda g: aliases.get(g, g))
-    vals = raw.loc[sym.isin(genes), list(samples)].astype(float)
-    vals.index = sym[sym.isin(genes)]
+    keep = sym.isin(genes) if genes is not None else np.ones(len(sym), dtype=bool)
+    vals = raw.loc[keep, list(samples)].astype(float)
+    vals.index = sym[keep]
     order = vals.mean(axis=1).to_numpy().argsort(kind="stable")[::-1]  # highest mean first
     vals = vals.iloc[order]
     vals = vals[~vals.index.duplicated()]

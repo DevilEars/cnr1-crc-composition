@@ -42,6 +42,61 @@ standard error), the adjusted change was 0.03 log2 (95% CI -0.14 to
 Q; its adjusted estimate is the least precise of the three (SE
 0.51 log2).
 
+### Robustness of the adjusted estimate
+
+Before running the robustness analyses we fixed three criteria for the claim that tissue
+composition explains the *CNR1* drop: (a) in GSE44076 and GSE44861, every variant's
+adjusted estimate lies within ±0.3 log2 of zero and its 95% CI
+includes 0; (b) the pooled fixed-effect estimate's 95% CI includes 0 for every variant; and (c)
+in GSE44076, at least 5 of
+6 positive-control genes with established tumour-normal changes
+keep a significant change in the expected direction after adjustment. We ran
+20 variants per cohort: single-cell reference marker panels, an added
+pericyte panel, separate neuron and glia panels, each panel and each panel gene left out in turn,
+first-principal-component scores and robust regression.
+
+Criterion (a) was not met (2 of
+40 estimates failed), criterion (b) was
+not met (1 of 20
+pooled CIs excluded 0) and criterion (c) was met
+(6 of 6 controls kept their change).
+2 of the 2 failures in (a)
+and 1 of the 1 in (b) came
+from variants without the baseline nervous-system panel. Removing that panel left an adjusted
+change of -0.65 log2 in GSE44076 (95% CI
+-0.94 to
+-0.36) and
+-0.33 pooled (95% CI
+-0.50 to
+-0.16). The single-cell reference set, which
+replaces every baseline panel, the nervous-system panel included, gave
+-0.34 in GSE44076 (95% CI -0.82 to
+0.14), outside the bound. Splitting the nervous-system panel
+into neuron and glia panels gave -0.14 (95% CI
+-0.55 to 0.28).
+With the nervous-system panel present, all 34
+estimates in GSE44076 and GSE44861 stayed within the bound
+(0 failures), ranging from
+-0.22 to 0.24 log2. In GSE104836
+(10 pairs; reported, not part of the criteria) the estimates ranged from
+-1.39 to -0.18
+(17 of 20 CIs included 0).
+
+Against 1000 random gene sets per cohort, matched to the panel genes on
+mean expression, the real panels' non-tumour R² exceeded
+97.2% of random sets in GSE44076,
+99.6% in GSE44861 and
+0.1% in GSE104836 (median random-set R²
+0.45, 0.24 and
+0.84). Random panels left the drop in place: the median adjusted
+change with random sets was -1.51 log2 in GSE44076,
+-0.39 in GSE44861 and
+-0.79 in GSE104836. Because marker scores measure tissue
+content with error, adjustment for them is biased towards under-correction, so the adjusted
+estimates are more likely to understate than to overstate the share of the drop that
+composition explains. The tissue-level *CNR1* decrease is consistent with loss of enteric
+neural and muscle tissue rather than reduced expression in tumour cells.
+
 ### A smaller residual reduction against healthy mucosa
 
 Against healthy mucosal biopsies, tumours remained lower after adjustment:
