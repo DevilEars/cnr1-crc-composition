@@ -22,3 +22,6 @@ data/processed/
 .DS_Store
 .idea/
 .vscode/
+
+# Intermediate file of `make pdf` (the PDF itself is committed)
+paper/manuscript.typ

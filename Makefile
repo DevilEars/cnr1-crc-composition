@@ -9,7 +9,7 @@ FIGURES := results/figures/fig_composition.png
 PAPER := paper/manuscript.md
 SRC := $(wildcard src/cnr1crc/*.py) config.yaml
 
-.PHONY: all fetch prepare models figures paper check clean
+.PHONY: all fetch prepare models figures paper pdf check clean
 
 all: paper figures
 
@@ -32,6 +32,10 @@ $(FIGURES): scripts/04_figures.py $(NUMBERS) $(SRC)
 paper: $(PAPER)
 $(PAPER): scripts/05_render_paper.py paper/manuscript.template.md README.template.md $(NUMBERS)
 	$(RUN) scripts/05_render_paper.py
+
+# PDF for submission, built from the rendered manuscript; byte-reproducible, committed
+pdf: paper figures
+	uv run --group paper python scripts/06_build_pdf.py
 
 check:
 	uv run ruff check .

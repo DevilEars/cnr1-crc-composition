@@ -37,6 +37,7 @@ git config core.hooksPath .githooks   # once per clone: commit hooks
 uv sync                               # Python 3.12 + locked deps
 make all                              # fetch → prepare → models → figures → paper (~2 min, ~110 MB)
 make check                            # lint + format + tests + audit
+make pdf                              # paper/manuscript.pdf for submission (pandoc + typst, no LaTeX)
 ```
 
 Or open the repository in a GitHub Codespace: the devcontainer sets up Python, uv and the hooks.
