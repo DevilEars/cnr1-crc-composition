@@ -100,6 +100,49 @@ def composition_models(df: pd.DataFrame, gene: str, scores: list[str]) -> pd.Dat
     return pd.DataFrame(rows)
 
 
+def normal_calibrated(
+    df: pd.DataFrame, gene: str, scores: list[str], n_boot: int, seed: int
+) -> dict:
+    """Calibrate `gene` on composition scores in the paired normal samples only (where no
+    tumour-intrinsic change can exist), predict each paired tumour from its own scores,
+    and return the mean tumour residual: the change not explained by composition.
+
+    The 95% CI is a percentile bootstrap over pairs that refits the calibration each time,
+    so it includes the calibration model's uncertainty. Also returns, per score, the share
+    of pairs whose score fell in the tumour and the share of tumours whose score lies
+    outside the normal samples' range: where that share is large, the prediction
+    extrapolates beyond the calibration data.
+    """
+    t, n = pair_tables(df, [gene, *scores])
+    xt = np.column_stack([np.ones(len(t)), t[scores].to_numpy(float)])
+    xn = np.column_stack([np.ones(len(n)), n[scores].to_numpy(float)])
+    yt, yn = t[gene].to_numpy(float), n[gene].to_numpy(float)
+
+    def mean_residual(idx: np.ndarray) -> float:
+        beta = np.linalg.lstsq(xn[idx], yn[idx], rcond=None)[0]
+        return float((yt[idx] - xt[idx] @ beta).mean())
+
+    everyone = np.arange(len(t))
+    est = mean_residual(everyone)
+    beta = np.linalg.lstsq(xn, yn, rcond=None)[0]
+    r2 = 1 - ((yn - xn @ beta) ** 2).sum() / ((yn - yn.mean()) ** 2).sum()
+    rng = np.random.default_rng(seed)
+    boots = np.array([mean_residual(rng.integers(0, len(t), len(t))) for _ in range(n_boot)])
+    out = {
+        "n": len(t),
+        "coef": est,
+        "se": float(boots.std(ddof=1)),
+        "ci_low": float(np.quantile(boots, 0.025)),
+        "ci_high": float(np.quantile(boots, 0.975)),
+        "normal_r2": float(r2),
+    }
+    for s in scores:
+        out[f"{s}.share_pairs_lower"] = float((t[s] < n[s]).mean())
+        lo, hi = n[s].min(), n[s].max()
+        out[f"{s}.share_tumours_outside_normal_range"] = float(((t[s] < lo) | (t[s] > hi)).mean())
+    return out
+
+
 def paired_adjusted_rlm(df: pd.DataFrame, gene: str, scores: list[str]) -> dict:
     """Composition-adjusted paired change in `gene` (intercept of the difference model)
     from robust regression (RLM, Huber T) instead of OLS."""

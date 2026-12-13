@@ -30,7 +30,7 @@ $(FIGURES): scripts/04_figures.py $(NUMBERS) $(SRC)
 	$(RUN) scripts/04_figures.py
 
 paper: $(PAPER)
-$(PAPER): scripts/05_render_paper.py paper/manuscript.template.md $(NUMBERS)
+$(PAPER): scripts/05_render_paper.py paper/manuscript.template.md README.template.md $(NUMBERS)
 	$(RUN) scripts/05_render_paper.py
 
 check:

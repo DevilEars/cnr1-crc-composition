@@ -117,6 +117,13 @@ robustness:
     control_cohort: GSE44076
     min_controls_kept: 5
 
+# Post hoc, added on 2026-12-13 after an independent review of the draft (not part of the
+# pre-specified robustness criteria): calibrate CNR1 on the composition scores in the paired
+# normal samples only, predict each paired tumour from its own scores, and report the mean
+# tumour residual with a percentile bootstrap over pairs (top-level seed).
+normal_calibration:
+  n_boot: 2000
+
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
   expression_profile: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna

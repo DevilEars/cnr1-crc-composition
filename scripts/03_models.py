@@ -15,6 +15,7 @@ def main() -> None:
     # Paired cohorts: claims C1, C2; replication and pooling (analysis A)
     array_scores = list(cfg["panels"]["array"])
     replication = []
+    calibration = []
     for cohort in cfg["cohorts"]:
         cid = cohort["id"]
         df = pd.read_parquet(DATA_PROCESSED / f"{cid}.parquet")
@@ -45,6 +46,13 @@ def main() -> None:
                 for k in ("coef", "se", "ci_low", "ci_high", "p"):
                     nums[f"{cid}.{m}.{k}"] = c.loc[m, k]
         nums[f"{cid}.n_genes_tested"] = len(tested)
+        # Post hoc (added after independent review): calibrate on normals, predict tumours
+        cal = models.normal_calibrated(
+            df, "CNR1", array_scores, cfg["normal_calibration"]["n_boot"], cfg["seed"]
+        )
+        calibration.append({"cohort": cid, **cal})
+        for k, v in cal.items():
+            nums[f"calib.{cid}.{k}"] = v
         for m in ("paired_raw", "paired_adjusted"):
             replication.append(
                 {
@@ -77,6 +85,16 @@ def main() -> None:
     rep[counts] = rep[counts].astype("Int64")
     rep[cols].to_csv(tables / "cnr1_composition_replication.csv", index=False)
 
+    # Normal-calibrated tumour residuals, pooled with each cohort's bootstrap standard error
+    cal = pd.DataFrame(calibration)
+    nums["calib.n_boot"] = cfg["normal_calibration"]["n_boot"]
+    pooled_cal = models.fixed_effect_pool(cal["coef"], cal["se"])
+    pooled_cal.pop("q_contrib")
+    for k, v in pooled_cal.items():
+        nums[f"calib.pooled.{k}"] = v
+    cal = pd.concat([cal, pd.DataFrame([{"cohort": "pooled", **pooled_cal}])], ignore_index=True)
+    cal.to_csv(tables / "cnr1_normal_calibrated.csv", index=False)
+
     # Robustness of the adjusted change: variants, positive controls, null (analysis C)
     frames = {
         c["id"]: pd.read_parquet(DATA_PROCESSED / f"{c['id']}_all_genes.parquet")
@@ -91,6 +109,13 @@ def main() -> None:
     pc.to_csv(tables / "positive_controls.csv", index=False)
     null.to_csv(tables / "null_panels_summary.csv", index=False)
     nums.update(robustness.numbers(rob, pc, null, crit, cfg["robustness"]))
+    # Share of each cohort's raw drop left when the nervous-system panel is left out
+    for cid in (c["id"] for c in cfg["cohorts"]):
+        key = f"robust.{cid}.without_nervous_system.coef"
+        if key in nums:
+            nums[f"robust.{cid}.without_nervous_system.share_of_raw"] = (
+                nums[key] / nums[f"{cid}.paired_raw.coef"]
+            )
     print(
         "robustness criteria: "
         + ", ".join(f"({k}) {'met' if crit[f'{k}_met'] else 'NOT met'}" for k in "abc")
