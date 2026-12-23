@@ -5,11 +5,12 @@ RUN := uv run python
 MANIFEST := data/raw/MANIFEST.json
 PROCESSED := data/processed/tcga.parquet
 NUMBERS := results/numbers.json
+SC_NUMBERS := results/numbers_single_cell.json
 FIGURES := results/figures/fig_composition.png
 PAPER := paper/manuscript.md
 SRC := $(wildcard src/cnr1crc/*.py) config.yaml
 
-.PHONY: all fetch prepare models figures paper pdf check clean
+.PHONY: all fetch prepare models single-cell figures paper pdf check clean
 
 all: paper figures
 
@@ -25,12 +26,17 @@ models: $(NUMBERS)
 $(NUMBERS): scripts/03_models.py $(PROCESSED) $(SRC)
 	$(RUN) scripts/03_models.py
 
+# Single-cell analysis: fetches its own GEO files (~1.4 GB) and needs ~10 GB of free disk
+single-cell: $(SC_NUMBERS)
+$(SC_NUMBERS): scripts/03b_single_cell.py $(SRC)
+	$(RUN) scripts/03b_single_cell.py
+
 figures: $(FIGURES)
 $(FIGURES): scripts/04_figures.py $(NUMBERS) $(SRC)
 	$(RUN) scripts/04_figures.py
 
 paper: $(PAPER)
-$(PAPER): scripts/05_render_paper.py paper/manuscript.template.md README.template.md $(NUMBERS)
+$(PAPER): scripts/05_render_paper.py paper/manuscript.template.md README.template.md $(NUMBERS) $(SC_NUMBERS)
 	$(RUN) scripts/05_render_paper.py
 
 # PDF for submission, built from the rendered manuscript; byte-reproducible, committed

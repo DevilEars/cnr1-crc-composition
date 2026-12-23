@@ -1,10 +1,11 @@
-"""Step 5: fill the manuscript and README templates with results/numbers.json."""
+"""Step 5: fill the manuscript and README templates with results/numbers.json and
+results/numbers_single_cell.json."""
 
 import json
 
 from cnr1crc import RESULTS, ROOT, numbers
 
-# (template, output): every number in either output comes from results/numbers.json
+# (template, output): every number in either output comes from the two numbers files
 TARGETS = [
     (ROOT / "paper" / "manuscript.template.md", ROOT / "paper" / "manuscript.md"),
     (ROOT / "README.template.md", ROOT / "README.md"),
@@ -12,7 +13,12 @@ TARGETS = [
 
 
 def main() -> None:
-    nums = json.loads((RESULTS / "numbers.json").read_text(encoding="utf-8"))
+    nums = {}
+    for name in ("numbers.json", "numbers_single_cell.json"):
+        part = json.loads((RESULTS / name).read_text(encoding="utf-8"))
+        if clash := nums.keys() & part.keys():
+            raise ValueError(f"{name} redefines {sorted(clash)}")
+        nums.update(part)
     for template_path, out in TARGETS:
         template = template_path.read_text(encoding="utf-8")
         out.write_text(
