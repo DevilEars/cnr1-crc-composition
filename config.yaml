@@ -144,6 +144,25 @@ single_cell:
   # Replication, added once the criteria below are locked: the same criteria are applied
   # unchanged to these series and reported whatever they show.
   replication: [GSE178341, GSE294300]
+  # How the replication series' own labels map onto the definitions below. Fixed on
+  # 2026-12-23 from the label names and sample sheets only, before any expression was read.
+  replication_mapping:
+    GSE178341: # Pelka 2021 atlas; 62 patients
+      counts: GSE178341_crc10x_full_c295v4_submit.h5
+      clusters: GSE178341_crc10x_full_c295v4_submit_cluster.csv.gz
+      metadata: GSE178341_crc10x_full_c295v4_submit_metatables.csv.gz
+      tumour: [T] # SPECIMEN_TYPE
+      normal: [N]
+      epithelial: {clTopLevel: [Epi]}
+      # Schwann cells are this atlas's enteric glia
+      cnr1_carrying: {clMidwayPr: [SmoothMuscle, Peri, Schwann]}
+      # The Lee 2020 "B cells" type includes plasma cells, so B and plasma together
+      b_cells: {clTopLevel: [B, Plasma]}
+      # Cell shares (S4) use unsorted samples only: CD45-sorted and other enriched
+      # samples change the share of every cell type by design (32 paired patients)
+      s4_processing: [unsorted]
+    # GSE294300 has no cell-type labels (only batch names); it needs its own cell
+    # annotation before these criteria can be applied, and is not scored until then.
   epithelial_type: Epithelial cells
   # Stromal subtypes that carry CNR1: smooth muscle, pericytes, enteric glia
   cnr1_carrying_subtypes: [Smooth muscle cells, Pericytes, Enteric glial cells]
