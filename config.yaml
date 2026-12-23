@@ -124,6 +124,58 @@ robustness:
 normal_calibration:
   n_boot: 2000
 
+# Single-cell analysis (manuscript version 2): where CNR1 is expressed in colorectal tumours
+# and normal mucosa, and whether tumours hold fewer CNR1-carrying cells. Cell types and
+# subtypes are the depositors' own labels. Tumour and normal are compared only within
+# patients who gave both.
+single_cell:
+  datasets:
+    GSE132465: # Lee 2020, Korean cohort; 23 patients, 10 with normal mucosa
+      counts: GSE132465_GEO_processed_CRC_10X_raw_UMI_count_matrix.txt.gz
+      annotation: GSE132465_GEO_processed_CRC_10X_cell_annotation.txt.gz
+      tumour: [Tumor]
+      normal: [Normal]
+    GSE144735: # Lee 2020, Belgian cohort; 6 patients, each with core, border and normal
+      counts: GSE144735_processed_KUL3_CRC_10X_raw_UMI_count_matrix.txt.gz
+      annotation: GSE144735_processed_KUL3_CRC_10X_annotation.txt.gz
+      tumour: [Tumor] # tumour core
+      normal: [Normal]
+      reported_separately: [Border] # tumour border: outside the main tests
+  # Replication, added once the criteria below are locked: the same criteria are applied
+  # unchanged to these series and reported whatever they show.
+  replication: [GSE178341, GSE294300]
+  epithelial_type: Epithelial cells
+  # Stromal subtypes that carry CNR1: smooth muscle, pericytes, enteric glia
+  cnr1_carrying_subtypes: [Smooth muscle cells, Pericytes, Enteric glial cells]
+  b_cell_type: B cells
+  # Bulk reference for the sensitivity check: genes whose mean log2(TPM + 1) in the
+  # GSE104836 normal samples is within this distance of CNR1's
+  bulk_reference: GSE104836
+  bulk_match_log2: 0.25
+  # Pre-specified criteria. Drafted on 2026-12-14 and approved and locked on 2026-12-23,
+  # before any tumour-versus-normal comparison was run. Reported whatever the result;
+  # never tuned. "seen pooled": partly informed by a pooled look (tumour and normal cells
+  # together) at detection by cell type and subtype, made on 2026-12-14 before drafting.
+  criteria:
+    # S1 (seen pooled): in normal samples only, epithelial CNR1 counts per million rank
+    # below this percentile of the bulk-matched genes, in every dataset
+    s1_max_percentile: 10
+    # S2 (unseen): the tumour-versus-normal epithelial CNR1 test runs only if each group
+    # has at least this many CNR1-positive epithelial cells; otherwise it is reported as
+    # not testable and nothing is inferred
+    s2_min_positive_cells: 20
+    # S3 (seen pooled): in normal samples, the share of CNR1-carrying stromal cells that
+    # detect CNR1 is at least this many times the epithelial share, in every dataset
+    s3_min_ratio: 5
+    # S4 (unseen; the main test): across all paired patients, CNR1-carrying stromal
+    # cells make up a smaller share of all cells in tumour than in normal tissue
+    # (one-sided paired Wilcoxon signed-rank test, p below s4_alpha), and the share is
+    # lower in tumour in more than half of the paired patients in each dataset
+    s4_alpha: 0.05
+    # S5 (seen pooled): B cells carry at least this share of all CNR2 counts, in every
+    # dataset
+    s5_min_b_share: 0.5
+
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
   expression_profile: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna
