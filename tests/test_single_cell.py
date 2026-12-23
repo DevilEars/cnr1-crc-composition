@@ -54,6 +54,7 @@ def test_read_lee_text_matrix(tmp_path):
     assert cells["carrying"].tolist() == [False, False, True, False]
     assert cells["b_cell"].tolist() == [False, False, False, True]
     assert cells["CNR1"].tolist() == [1, 2, 0, 0]
+    assert cells["total"].tolist() == [13, 12, 3, 8]
     # Sums over normal epithelial cells only: the second cell
     assert epi.to_dict() == {"ACTB": 6, "CNR1": 2, "CNR2": 0, "GAPDH": 4}
 
@@ -92,6 +93,7 @@ def test_read_10x_h5_matches_dense(tmp_path, shuffle):
     assert list(got_bc) == barcodes
     np.testing.assert_array_equal(kept["CNR1"], mat[0])
     np.testing.assert_array_equal(kept["CNR2"], mat[1])
+    np.testing.assert_array_equal(kept["total"], mat.sum(axis=0))
     np.testing.assert_allclose(sums.loc[genes].to_numpy(), mat[:, sel].sum(axis=1))
 
 
@@ -213,3 +215,71 @@ def test_inflate_bounds_memory_on_padding(tmp_path):
     n = sc._inflate_to_file(raw, tmp_path / "x.bin", out_step=1 << 20)
     assert n == len(payload)
     assert (tmp_path / "x.bin").read_bytes() == payload
+
+
+def _summary(n_patients, shares, levels, totals):
+    """A group summary of identical patients with set group shares and per-cell levels."""
+    rows = []
+    for p in range(n_patients):
+        for tissue in ("normal", "tumour"):
+            for g in ("epithelial", "carrying", "other"):
+                n = 1000 * shares[tissue][g]
+                rows.append((f"P{p}", tissue, g, n, n * levels[tissue][g], n * totals[tissue][g]))
+    df = pd.DataFrame(rows, columns=["patient", "tissue", "group", "n", "CNR1", "total"])
+    return df.set_index(["patient", "tissue", "group"]).unstack("group")
+
+
+def test_decompose_known_split():
+    shares = {
+        "normal": {"epithelial": 0.5, "carrying": 0.1, "other": 0.4},
+        "tumour": {"epithelial": 0.7, "carrying": 0.03, "other": 0.27},
+    }
+    levels = {
+        "normal": {"epithelial": 0.02, "carrying": 0.3, "other": 0.0},
+        "tumour": {"epithelial": 0.002, "carrying": 0.3, "other": 0.0},
+    }
+    totals = {t: dict.fromkeys(("epithelial", "carrying", "other"), 1000.0) for t in shares}
+    out = sc.decompose_boot(_summary(8, shares, levels, totals), n_boot=50, seed=1)
+    base = 0.5 * 0.02 + 0.1 * 0.3
+    assert out["full_log2"] == pytest.approx(np.log2((0.7 * 0.002 + 0.03 * 0.3) / base))
+    assert out["composition_log2"] == pytest.approx(np.log2((0.7 * 0.02 + 0.03 * 0.3) / base))
+    assert out["epithelial_log2"] == pytest.approx(np.log2((0.5 * 0.002 + 0.1 * 0.3) / base))
+    # Only epithelial levels change, so the non-epithelial scenario is zero
+    assert out["nonepithelial_log2"] == pytest.approx(0.0)
+    assert out["full_log2"] == pytest.approx(
+        out["composition_log2"] + out["epithelial_log2"] + out["interaction_log2"]
+    )
+    # Identical patients: every bootstrap draw gives the estimate
+    assert out["full_log2_lo"] == pytest.approx(out["full_log2"])
+    assert out["n_patients"] == 8
+
+
+def test_decompose_library_size_enters():
+    # Same CNR1 per cell, but tumour epithelial cells have twice the total count: the
+    # epithelial-only scenario lowers CNR1 per total count
+    shares = {t: {"epithelial": 0.5, "carrying": 0.1, "other": 0.4} for t in ("normal", "tumour")}
+    levels = {t: {"epithelial": 0.02, "carrying": 0.3, "other": 0.0} for t in shares}
+    totals = {
+        "normal": dict.fromkeys(("epithelial", "carrying", "other"), 1000.0),
+        "tumour": {"epithelial": 2000.0, "carrying": 1000.0, "other": 1000.0},
+    }
+    out = sc.decompose(_summary(3, shares, levels, totals))
+    assert out["composition_log2"] == pytest.approx(0.0)
+    assert out["epithelial_log2"] == pytest.approx(np.log2(1000 / 1500))
+
+
+def test_decompose_nonepithelial_levels():
+    # Shares and epithelium unchanged; CNR1 per carrying cell falls tenfold in tumour
+    shares = {t: {"epithelial": 0.5, "carrying": 0.1, "other": 0.4} for t in ("normal", "tumour")}
+    levels = {
+        "normal": {"epithelial": 0.02, "carrying": 0.3, "other": 0.0},
+        "tumour": {"epithelial": 0.02, "carrying": 0.03, "other": 0.0},
+    }
+    totals = {t: dict.fromkeys(("epithelial", "carrying", "other"), 1000.0) for t in shares}
+    out = sc.decompose(_summary(3, shares, levels, totals))
+    expected = np.log2((0.5 * 0.02 + 0.1 * 0.03) / (0.5 * 0.02 + 0.1 * 0.3))
+    assert out["nonepithelial_log2"] == pytest.approx(expected)
+    assert out["full_log2"] == pytest.approx(expected)
+    assert out["composition_log2"] == pytest.approx(0.0)
+    assert out["epithelial_log2"] == pytest.approx(0.0)
+    assert out["interaction_log2"] == pytest.approx(0.0, abs=1e-12)

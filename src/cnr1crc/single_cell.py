@@ -39,9 +39,11 @@ def read_lee(counts: Path, annotation: Path, spec: dict, sc: dict):
         tissue = _tissue(ann["Class"], spec["tumour"], spec["normal"]).to_numpy()
         epi_normal = (ann["Cell_type"].to_numpy() == sc["epithelial_type"]) & (tissue == "normal")
         genes, sums, kept = [], [], {}
+        total = np.zeros(len(barcodes))
         for line in fh:
             gene, _, rest = line.partition("\t")
             values = np.array(rest.split("\t"), dtype=float)
+            total += values
             genes.append(gene)
             sums.append(values[epi_normal].sum())
             if gene in GENES:
@@ -58,6 +60,7 @@ def read_lee(counts: Path, annotation: Path, spec: dict, sc: dict):
             "b_cell": ann["Cell_type"].to_numpy() == sc["b_cell_type"],
             "processing": "unsorted",
             **{g: kept[g] for g in GENES},
+            "total": total,
         },
         index=barcodes,
     )
@@ -141,8 +144,8 @@ def _filters(dataset) -> list[int]:
 
 
 def read_10x_h5(path: Path, sum_mask_fn, step: int = 5000):
-    """Stream a 10x-style CSC matrix (genes x cells) from HDF5. Returns (barcodes, genes,
-    counts of GENES per cell, per-gene sums over the cells selected by sum_mask_fn).
+    """Stream a 10x-style CSC matrix (genes x cells) from HDF5. Returns (barcodes, counts
+    of GENES and each cell's total count, per-gene sums over the cells sum_mask_fn selects).
 
     sum_mask_fn(barcodes) -> boolean array of cells to sum over. Datasets stored as
     shuffled gzip chunks are read through ShuffledChunkArray; others directly.
@@ -163,6 +166,7 @@ def read_10x_h5(path: Path, sum_mask_fn, step: int = 5000):
         targets = [gidx[gname] for gname in GENES]
         n = len(barcodes)
         sums = np.zeros(len(genes))
+        total = np.zeros(n)
         kept = np.zeros((len(GENES), n), dtype=np.float32)
         for s in range(0, n, step):
             e = min(s + step, n)
@@ -170,6 +174,7 @@ def read_10x_h5(path: Path, sum_mask_fn, step: int = 5000):
             dat = np.asarray(arrays["data"][a0:a1], dtype=float)
             idx = np.asarray(arrays["indices"][a0:a1])
             cell = np.repeat(np.arange(s, e), np.diff(indptr[s : e + 1]))
+            total[s:e] = np.bincount(cell - s, weights=dat, minlength=e - s)
             for j, t in enumerate(targets):
                 m = idx == t
                 kept[j, cell[m]] = dat[m]
@@ -178,7 +183,7 @@ def read_10x_h5(path: Path, sum_mask_fn, step: int = 5000):
                 sums += np.bincount(idx[m], weights=dat[m], minlength=len(genes))
         del arrays
     epi_umi = pd.Series(sums, index=genes).groupby(level=0).sum()
-    return barcodes, dict(zip(GENES, kept, strict=True)), epi_umi
+    return barcodes, {**dict(zip(GENES, kept, strict=True)), "total": total}, epi_umi
 
 
 def read_pelka(counts: Path, clusters: Path, metadata: Path, spec: dict):
@@ -308,3 +313,84 @@ def verdict(per_dataset: list[dict], s4: dict, crit: dict) -> dict:
         "S4": s4["met"],
         "S5": all(r["s5_b_share"] >= crit["s5_min_b_share"] for r in per_dataset),
     }
+
+
+# ----------------------------------------- post hoc: what explains the pseudo-bulk drop
+
+
+def _group(cells: pd.DataFrame) -> pd.Series:
+    return pd.Series(
+        np.select([cells["epithelial"], cells["carrying"]], ["epithelial", "carrying"], "other"),
+        index=cells.index,
+    )
+
+
+def group_summary(cells: pd.DataFrame, processing) -> pd.DataFrame:
+    """Per patient, tissue and cell group (epithelial, CNR1-carrying, other): cell count,
+    CNR1 count and total count. Paired patients and the given processing types only."""
+    df = cells[cells["tissue"].isin(["tumour", "normal"]) & cells["processing"].isin(processing)]
+    paired = df.groupby("patient")["tissue"].nunique().loc[lambda x: x == 2].index
+    df = df[df["patient"].isin(paired)]
+    return (
+        df.assign(group=_group(df), n=1)
+        .groupby(["patient", "tissue", "group"])[["n", "CNR1", "total"]]
+        .sum()
+        .unstack("group", fill_value=0)
+    )
+
+
+def _bulk(prop: pd.Series, cnr1: pd.Series, total: pd.Series) -> float:
+    """CNR1 per total count of a pseudo-bulk with these group shares of cells and these
+    mean CNR1 and total counts per cell of each group."""
+    return float((prop * cnr1).sum() / (prop * total).sum())
+
+
+def decompose(summary: pd.DataFrame) -> dict:
+    """Log2 change of pseudo-bulk CNR1 (tumour over normal) and three counterfactuals that
+    change one thing each from normal: tumour group shares (composition), tumour epithelial
+    per-cell levels (epithelial loss), and tumour per-cell levels in the non-epithelial
+    groups (non-epithelial levels). The interaction is what the three leave of the full
+    change. Group shares are the mean of each patient's shares; per-cell levels (CNR1 and
+    total counts) are pooled over the patients' cells."""
+    res = {}
+    for tissue in ("normal", "tumour"):
+        t = summary.xs(tissue, level="tissue")
+        prop = t["n"].div(t["n"].sum(axis=1), axis=0).mean()
+        res[tissue] = (prop, t["CNR1"].sum() / t["n"].sum(), t["total"].sum() / t["n"].sum())
+    (pn, cn, tn), (pt, ct, tt) = res["normal"], res["tumour"]
+    base = _bulk(pn, cn, tn)
+    epi = cn.index == "epithelial"
+    # Per-cell levels with the epithelial group, or every other group, taken from tumour
+    ce, te = cn.where(~epi, ct), tn.where(~epi, tt)
+    cs, ts = cn.where(epi, ct), tn.where(epi, tt)
+    out = {
+        "full_log2": np.log2(_bulk(pt, ct, tt) / base),
+        "composition_log2": np.log2(_bulk(pt, cn, tn) / base),
+        "epithelial_log2": np.log2(_bulk(pn, ce, te) / base),
+        "nonepithelial_log2": np.log2(_bulk(pn, cs, ts) / base),
+    }
+    parts = ("composition", "epithelial", "nonepithelial")
+    out["interaction_log2"] = out["full_log2"] - sum(out[f"{k}_log2"] for k in parts)
+    for k in parts:
+        out[f"{k}_share"] = out[f"{k}_log2"] / out["full_log2"]
+    return {k: float(v) for k, v in out.items()}
+
+
+def decompose_boot(summary: pd.DataFrame, n_boot: int, seed: int) -> dict:
+    """decompose() with 95% percentile intervals from resampling patients."""
+    est = decompose(summary)
+    rng = np.random.default_rng(seed)
+    patients = summary.index.get_level_values("patient").unique().to_numpy()
+    draws = []
+    for _ in range(n_boot):
+        pick = rng.choice(patients, size=len(patients), replace=True)
+        boot = pd.concat({i: summary.loc[[p]] for i, p in enumerate(pick)}, names=["draw"])
+        boot.index = boot.index.droplevel("patient").rename("patient", level="draw")
+        with np.errstate(divide="ignore", invalid="ignore"):
+            draws.append(decompose(boot))
+    d = pd.DataFrame(draws)
+    for k in ("full", "composition", "epithelial", "nonepithelial", "interaction"):
+        k = f"{k}_log2"
+        est[f"{k}_lo"], est[f"{k}_hi"] = (float(x) for x in d[k].quantile([0.025, 0.975]))
+    est["n_patients"] = len(patients)
+    return est

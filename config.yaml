@@ -194,6 +194,17 @@ single_cell:
     # S5 (seen pooled): B cells carry at least this share of all CNR2 counts, in every
     # dataset
     s5_min_b_share: 0.5
+  # Post hoc, added on 2026-12-23 after the S1 to S5 results (not pre-specified): how much
+  # of the pseudo-bulk CNR1 drop, tumour over normal, each mechanism could account for.
+  # Cells are grouped as epithelial, CNR1-carrying stromal (as in S3 and S4) or other.
+  # Three counterfactuals each change one thing from normal: tumour group shares
+  # (composition), tumour epithelial per-cell levels (epithelial loss) and tumour per-cell
+  # levels in the other groups (non-epithelial levels, added the same day after the first
+  # two left most of the GSE132465 drop unexplained); the interaction is the remainder.
+  # Paired patients only; Pelka unsorted samples only (as in S4). 95% intervals from
+  # resampling patients, with the top-level seed.
+  decomposition:
+    n_boot: 2000
 
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
