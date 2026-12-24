@@ -256,6 +256,50 @@ def paired_adjusted_checks(df: pd.DataFrame, gene: str, scores: list[str]) -> di
     }
 
 
+def spline_adjusted(df: pd.DataFrame, gene: str, scores: list[str], spline_df: int) -> dict:
+    """Composition-adjusted paired change in `gene` without assuming straight lines: each
+    score's paired difference enters as a natural cubic regression spline (patsy `cr`).
+
+    A spline basis is not zero at zero, so the intercept no longer means "no change in
+    composition". The estimate is instead the model's prediction at zero change in every
+    score, with its standard error from the fitted covariance.
+    """
+    t, n = pair_tables(df, [gene, *scores])
+    diff = t - n
+    terms = " + ".join(f"cr({s}, df={spline_df}, constraints='center')" for s in scores)
+    fit = smf.ols(f"{gene} ~ {terms}", data=diff).fit()
+    pred = fit.get_prediction(pd.DataFrame({s: [0.0] for s in scores})).summary_frame(alpha=0.05)
+    est, se = float(pred["mean"].iloc[0]), float(pred["mean_se"].iloc[0])
+    return {
+        "n": int(fit.nobs),
+        "n_params": int(fit.df_model + 1),
+        "coef": est,
+        "se": se,
+        "ci_low": float(pred["mean_ci_lower"].iloc[0]),
+        "ci_high": float(pred["mean_ci_upper"].iloc[0]),
+        "p": float(2 * stats.t.sf(abs(est / se), fit.df_resid)),
+    }
+
+
+def leave_one_out(labels, coef, se) -> list[dict]:
+    """Fixed- and random-effects pooling with each study left out in turn."""
+    labels, b, s = list(labels), np.asarray(coef, float), np.asarray(se, float)
+    rows = []
+    for i, lab in enumerate(labels):
+        keep = np.arange(len(b)) != i
+        fe = fixed_effect_pool(b[keep], s[keep])
+        fe.pop("q_contrib")
+        re = random_effects_pool(b[keep], s[keep])
+        rows.append(
+            {
+                "left_out": lab,
+                **{f"fe_{k}": v for k, v in fe.items()},
+                **{f"re_{k}": v for k, v in re.items()},
+            }
+        )
+    return rows
+
+
 # ---------- TCGA ----------
 
 

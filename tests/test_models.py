@@ -283,3 +283,51 @@ def test_checks_flag_nonlinearity_and_unequal_variance():
         _paired_frame(x + rng.normal(0, 0.05 + 0.5 * np.abs(x), 200), x), "G", ["S"]
     )
     assert sym["bp_p"] > 0.05 and sym["white_p"] < 1e-3
+
+
+# ---------- spline sensitivity and leave-one-out (added after the referee report) ----------
+
+
+def test_spline_recovers_value_at_zero_where_linear_is_biased():
+    rng = np.random.default_rng(11)
+    x = rng.uniform(-2, 2, 120)
+    # True change at zero composition change is 0.4; the curve biases a straight line
+    frame = _paired_frame(0.4 + x**2 + rng.normal(0, 0.2, 120), x)
+    lin = models.paired_adjusted_checks(frame, "G", ["S"])
+    spl = models.spline_adjusted(frame, "G", ["S"], spline_df=5)
+    assert abs(lin["hc3_coef"] - 0.4) > 0.8
+    assert spl["coef"] == pytest.approx(0.4, abs=0.1)
+    assert spl["ci_low"] < 0.4 < spl["ci_high"]
+    # Centred spline: df columns plus the intercept, and a full-rank design
+    assert spl["n_params"] == 6
+
+
+def test_spline_bias_at_zero_is_small_with_five_df():
+    # Large sample, so what is left is bias, not noise
+    rng = np.random.default_rng(11)
+    x = rng.uniform(-2, 2, 5000)
+    frame = _paired_frame(0.4 + x**2 + rng.normal(0, 0.2, 5000), x)
+    assert models.spline_adjusted(frame, "G", ["S"], spline_df=5)["coef"] == pytest.approx(
+        0.4, abs=0.05
+    )
+
+
+def test_spline_agrees_with_linear_on_straight_line():
+    rng = np.random.default_rng(12)
+    x = rng.uniform(-2, 2, 120)
+    frame = _paired_frame(-0.7 + 0.5 * x + rng.normal(0, 0.2, 120), x)
+    lin = models.paired_adjusted_checks(frame, "G", ["S"])
+    spl = models.spline_adjusted(frame, "G", ["S"], spline_df=5)
+    assert spl["coef"] == pytest.approx(lin["hc3_coef"], abs=0.05)
+
+
+def test_leave_one_out_matches_direct_pooling():
+    b, se = [0.1, -0.3, 0.8], [0.1, 0.2, 0.5]
+    rows = models.leave_one_out(["a", "b", "c"], b, se)
+    assert [r["left_out"] for r in rows] == ["a", "b", "c"]
+    direct = models.fixed_effect_pool([0.1, -0.3], [0.1, 0.2])
+    assert rows[2]["fe_coef"] == pytest.approx(direct["coef"])
+    assert rows[2]["re_coef"] == pytest.approx(
+        models.random_effects_pool([0.1, -0.3], [0.1, 0.2])["coef"]
+    )
+    assert rows[0]["fe_k"] == 2

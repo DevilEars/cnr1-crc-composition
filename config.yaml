@@ -214,6 +214,25 @@ single_cell:
 review_checks:
   random_effects: [paired_raw, paired_adjusted, calibrated]
   model_checks: true
+  # Post hoc, added on 2026-12-24 after the RESET checks failed in every cohort and an
+  # independent referee (Grok, methods-referee) asked for a non-linear sensitivity and the
+  # n = 10 cohort's influence. Written before any spline model was fitted to real data.
+  # Spline model: each composition score as a natural cubic regression spline with
+  # spline_df degrees of freedom; the estimate is the predicted paired CNR1 change at zero
+  # change in every score. Fitted only in cohorts with at least spline_min_pairs pairs.
+  # Changed from 3 to 5 on 2026-12-24, still before any fit to real data: the known-answer
+  # test showed that 3 degrees of freedom bias the value at zero on a simulated curve
+  # (0.34 for a true 0.40 with 5,000 points); 5 recover it (0.41). Splines are centred
+  # (patsy constraints='center') so they do not duplicate the intercept.
+  spline_df: 5
+  spline_min_pairs: 30
+  # Decision rule: the composition-adjusted conclusion (adjusted change near 0) survives
+  # the failed linearity checks only if, in every cohort where the spline model is
+  # fitted, its 95% CI includes 0 and its estimate is within +/- spline_margin_log2 of 0
+  # (the margin of the v1 robustness criteria). Otherwise v2 softens that claim.
+  spline_margin_log2: 0.3
+  # Leave-one-cohort-out pooling (fixed and random effects) for the models above.
+  leave_one_out: true
 
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
