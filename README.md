@@ -8,7 +8,7 @@
 [![uv](https://img.shields.io/badge/env-uv-black.svg)](https://docs.astral.sh/uv/)
 
 Reproducible re-analysis of *CNR1* (and *CNR2*) in colorectal cancer.  
-**In bulk tissue, most of the apparent loss of *CNR1* in tumours versus adjacent normal tissue is explained by tissue composition, above all by differences in enteric neural content. At single-cell resolution, tumour epithelium also loses the low-level *CNR1* that normal colonocytes express.**
+**In bulk tissue, most of the apparent loss of *CNR1* in tumours versus adjacent normal tissue is explained by tissue composition, above all by differences in enteric neural content. In the largest single-cell dataset, tumour epithelium also loses the low-level *CNR1* that normal colonocytes express.**
 
 Public data only (GEO + TCGA via cBioPortal). Version 2 draft: [`paper/manuscript.md`](paper/manuscript.md). Version 1 is on aiXiv ([aixiv.261213.000016](https://www.aixiv.science/abs/aixiv.261213.000016)) and tagged `v1.0.0-preprint`.
 
