@@ -217,3 +217,69 @@ def test_normal_calibrated_when_every_tumour_is_outside_the_normal_range(effect)
         )
         covered += c["ci_low"] <= effect <= c["ci_high"]
     assert covered >= 180
+
+
+# ---------- random-effects pooling and model checks (added after the aiXiv review) ----------
+
+
+def test_random_effects_equal_se_closed_form():
+    # Equal standard errors s: tau^2 = sample variance - s^2, estimate = mean,
+    # HKSJ variance = sample variance / k
+    b = np.array([0.1, 0.9, -0.4, 0.6])
+    s = 0.2
+    out = models.random_effects_pool(b, [s] * 4)
+    v = b.var(ddof=1)
+    assert out["tau2"] == pytest.approx(v - s**2)
+    assert out["coef"] == pytest.approx(b.mean())
+    assert out["se"] == pytest.approx(np.sqrt(v / 4))
+    assert out["hksj_se"] == pytest.approx(np.sqrt(v / 4))
+    t = stats.t.ppf(0.975, 3)
+    assert out["hksj_ci_high"] - out["hksj_ci_low"] == pytest.approx(2 * t * np.sqrt(v / 4))
+
+
+def test_random_effects_without_heterogeneity_equals_fixed_effect():
+    b, se = [0.20, 0.21, 0.19], [0.3, 0.2, 0.4]
+    re = models.random_effects_pool(b, se)
+    fe = models.fixed_effect_pool(b, se)
+    assert re["tau2"] == 0
+    assert re["coef"] == pytest.approx(fe["coef"])
+    assert re["se"] == pytest.approx(fe["se"])
+
+
+def test_random_effects_rejects_one_study():
+    with pytest.raises(ValueError):
+        models.random_effects_pool([0.1], [0.2])
+
+
+def _paired_frame(diff_y, x):
+    """Tumour and normal rows whose differences are diff_y (gene) and x (one score)."""
+    n = len(x)
+    ids = [f"p{i}" for i in range(n)]
+    normal = pd.DataFrame({"pair_id": ids, "group": "normal", "G": 0.0, "S": 0.0})
+    tumour = pd.DataFrame({"pair_id": ids, "group": "tumour", "G": diff_y, "S": x})
+    return pd.concat([normal, tumour], ignore_index=True)
+
+
+def test_checks_flag_nonlinearity_and_unequal_variance():
+    rng = np.random.default_rng(7)
+    x = rng.uniform(-2, 2, 200)
+    linear = models.paired_adjusted_checks(
+        _paired_frame(0.5 + x + rng.normal(0, 0.3, 200), x), "G", ["S"]
+    )
+    assert linear["reset_p"] > 0.05 and linear["bp_p"] > 0.05
+    assert linear["hc3_coef"] == pytest.approx(0.5, abs=0.1)
+    curved = models.paired_adjusted_checks(
+        _paired_frame(x**2 + rng.normal(0, 0.3, 200), x), "G", ["S"]
+    )
+    assert curved["reset_p"] < 1e-6
+    assert linear["white_p"] > 0.05
+    # Spread grows with the score: both tests see it
+    trend = models.paired_adjusted_checks(
+        _paired_frame(x + rng.normal(0, 0.05 + 0.4 * (x + 2), 200), x), "G", ["S"]
+    )
+    assert trend["bp_p"] < 1e-3 and trend["white_p"] < 1e-3
+    # Spread grows in both directions: only White's test, with squared terms, sees it
+    sym = models.paired_adjusted_checks(
+        _paired_frame(x + rng.normal(0, 0.05 + 0.5 * np.abs(x), 200), x), "G", ["S"]
+    )
+    assert sym["bp_p"] > 0.05 and sym["white_p"] < 1e-3

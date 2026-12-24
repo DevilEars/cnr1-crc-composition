@@ -15,14 +15,20 @@ def bh(p: pd.Series) -> np.ndarray:
     return multipletests(p, method="fdr_bh")[1]
 
 
-def _coef(fit, term: str) -> dict:
-    ci = fit.conf_int().loc[term]
+def _coef(fit, term: str | int) -> dict:
+    """One coefficient by name, or by position for results that carry plain arrays."""
+    if isinstance(term, int):
+        ci = np.asarray(fit.conf_int())[term]
+        pick = lambda x: np.asarray(x)[term]  # noqa: E731
+    else:
+        ci = fit.conf_int().loc[term].to_numpy()
+        pick = lambda x: x[term]  # noqa: E731
     return {
-        "coef": fit.params[term],
-        "se": fit.bse[term],
+        "coef": pick(fit.params),
+        "se": pick(fit.bse),
         "ci_low": ci[0],
         "ci_high": ci[1],
-        "p": fit.pvalues[term],
+        "p": pick(fit.pvalues),
     }
 
 
@@ -182,6 +188,71 @@ def fixed_effect_pool(coef, se) -> dict:
         "q_p": float(stats.chi2.sf(q, df)) if df > 0 else np.nan,
         "i2": max(0.0, (q - df) / q) if q > 0 else 0.0,
         "q_contrib": contrib,
+    }
+
+
+def random_effects_pool(coef, se) -> dict:
+    """Random-effects pooled estimate (DerSimonian-Laird between-study variance tau^2).
+
+    Gives the normal-based CI and, because three or so studies make that CI too narrow,
+    the Hartung-Knapp-Sidik-Jonkman (HKSJ) CI: a weighted residual variance with a t
+    distribution on k - 1 degrees of freedom. With tau^2 = 0 the estimate equals the
+    fixed-effect one.
+    """
+    b, s = np.asarray(coef, dtype=float), np.asarray(se, dtype=float)
+    if b.shape != s.shape or b.size < 2 or not (s > 0).all():
+        raise ValueError("need at least two estimates with positive standard errors")
+    k = b.size
+    w = 1 / s**2
+    fe = (w * b).sum() / w.sum()
+    q = float((w * (b - fe) ** 2).sum())
+    c = w.sum() - (w**2).sum() / w.sum()
+    tau2 = max(0.0, (q - (k - 1)) / c)
+    ws = 1 / (s**2 + tau2)
+    est = float((ws * b).sum() / ws.sum())
+    se_re = float(np.sqrt(1 / ws.sum()))
+    z = stats.norm.ppf(0.975)
+    se_hk = float(np.sqrt((ws * (b - est) ** 2).sum() / ((k - 1) * ws.sum())))
+    t = stats.t.ppf(0.975, k - 1)
+    return {
+        "k": int(k),
+        "tau2": float(tau2),
+        "coef": est,
+        "se": se_re,
+        "ci_low": est - z * se_re,
+        "ci_high": est + z * se_re,
+        "p": float(2 * stats.norm.sf(abs(est / se_re))),
+        "hksj_se": se_hk,
+        "hksj_ci_low": est - t * se_hk,
+        "hksj_ci_high": est + t * se_hk,
+        "hksj_p": float(2 * stats.t.sf(abs(est / se_hk), k - 1)) if se_hk > 0 else 0.0,
+    }
+
+
+def paired_adjusted_checks(df: pd.DataFrame, gene: str, scores: list[str]) -> dict:
+    """Checks of the composition-adjusted paired difference model (OLS, as in
+    composition_models): Ramsey RESET for non-linearity (squared and cubed fitted values),
+    Breusch-Pagan for variance that trends with the scores, White's test for variance that
+    also changes with their squares and products, and the intercept with
+    heteroscedasticity-robust (HC3) standard errors."""
+    from statsmodels.stats.diagnostic import het_breuschpagan, het_white, linear_reset
+
+    t, n = pair_tables(df, [gene, *scores])
+    diff = t - n
+    fit = smf.ols(f"{gene} ~ " + " + ".join(scores), data=diff).fit()
+    reset = linear_reset(fit, power=3, test_type="fitted", use_f=True)
+    bp = het_breuschpagan(fit.resid, fit.model.exog)
+    white = het_white(fit.resid, fit.model.exog)
+    hc3 = _coef(fit.get_robustcov_results(cov_type="HC3"), 0)
+    return {
+        "n": int(fit.nobs),
+        "reset_f": float(reset.fvalue),
+        "reset_p": float(reset.pvalue),
+        "bp_lm": float(bp[0]),
+        "bp_p": float(bp[1]),
+        "white_lm": float(white[0]),
+        "white_p": float(white[1]),
+        **{f"hc3_{k}": float(v) for k, v in hc3.items()},
     }
 
 

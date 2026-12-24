@@ -16,6 +16,7 @@ def main() -> None:
     array_scores = list(cfg["panels"]["array"])
     replication = []
     calibration = []
+    checks = []
     for cohort in cfg["cohorts"]:
         cid = cohort["id"]
         df = pd.read_parquet(DATA_PROCESSED / f"{cid}.parquet")
@@ -51,6 +52,12 @@ def main() -> None:
             df, "CNR1", array_scores, cfg["normal_calibration"]["n_boot"], cfg["seed"]
         )
         calibration.append({"cohort": cid, **cal})
+        # Post hoc (after the aiXiv review): checks of the adjusted paired model
+        if cfg["review_checks"]["model_checks"]:
+            chk = models.paired_adjusted_checks(df, "CNR1", array_scores)
+            checks.append({"cohort": cid, **chk})
+            for k, v in chk.items():
+                nums[f"check.{cid}.{k}"] = v
         for k, v in cal.items():
             nums[f"calib.{cid}.{k}"] = v
         for m in ("paired_raw", "paired_adjusted"):
@@ -78,6 +85,17 @@ def main() -> None:
         pooled_rows.append({"cohort": "pooled", "model": m, "n": rep.loc[r, "n"].sum(), **pooled})
         for k, v in pooled.items():
             nums[f"pooled.{m}.{k}"] = v
+    # Post hoc (after the aiXiv review): random-effects pooling beside the fixed effect
+    re_rows = []
+    for m in cfg["review_checks"]["random_effects"]:
+        src = pd.DataFrame(calibration) if m == "calibrated" else rep[rep["model"] == m]
+        re = models.random_effects_pool(src["coef"], src["se"])
+        re_rows.append({"model": m, **re})
+        for k, v in re.items():
+            nums[f"pooled_re.{m}.{k}"] = v
+    pd.DataFrame(re_rows).to_csv(tables / "cnr1_random_effects.csv", index=False)
+    if checks:
+        pd.DataFrame(checks).to_csv(tables / "cnr1_adjusted_model_checks.csv", index=False)
     rep = pd.concat([rep, pd.DataFrame(pooled_rows)], ignore_index=True)
     cols = ["cohort", "model", "n", "coef", "se", "ci_low", "ci_high", "p", "r2", "q_contrib"]
     cols += ["k", "q", "q_df", "q_p", "i2", "genes_tested", "genes_not_on_platform"]

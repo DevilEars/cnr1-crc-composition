@@ -206,6 +206,15 @@ single_cell:
   decomposition:
     n_boot: 2000
 
+# Post hoc, added on 2026-12-23 after the aiXiv agent review of v1 (not pre-specified):
+# random-effects pooling (DerSimonian-Laird, with HKSJ intervals) beside the fixed-effect
+# pooling, and checks of each cohort's adjusted paired model (RESET for non-linearity,
+# Breusch-Pagan and White for unequal variance, HC3 robust intercept). Reported whatever
+# they show; the pre-specified fixed-effect results stay the main ones.
+review_checks:
+  random_effects: [paired_raw, paired_adjusted, calibrated]
+  model_checks: true
+
 tcga:
   study: coadread_tcga_pan_can_atlas_2018
   expression_profile: coadread_tcga_pan_can_atlas_2018_rna_seq_v2_mrna
