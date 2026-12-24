@@ -6,11 +6,11 @@
 [![uv](https://img.shields.io/badge/env-uv-black.svg)](https://docs.astral.sh/uv/)
 
 Reproducible re-analysis of *CNR1* (and *CNR2*) in colorectal cancer.  
-**When neural content is measured, the apparent loss of *CNR1* in tumours versus adjacent normal tissue is largely explained by tissue composition, mainly the loss of enteric neural tissue from tumour samples.** Bulk data cannot exclude a smaller loss of *CNR1* in tumour cells; cell-resolved data would settle it.
+**In bulk tissue, most of the apparent loss of *CNR1* in tumours versus adjacent normal tissue is explained by tissue composition, above all by differences in enteric neural content. At single-cell resolution, tumour epithelium also loses the low-level *CNR1* that normal colonocytes express.**
 
-Public data only (GEO + TCGA via cBioPortal). Full draft: [`paper/manuscript.md`](paper/manuscript.md).
+Public data only (GEO + TCGA via cBioPortal). Version 2 draft: [`paper/manuscript.md`](paper/manuscript.md). Version 1 is on aiXiv ([aixiv.261213.000016](https://www.aixiv.science/abs/aixiv.261213.000016)) and tagged `v1.0.0-preprint`.
 
-## Key result ({{pooled.n_pairs}} tumour–normal pairs, three cohorts)
+## Bulk result ({{pooled.n_pairs}} tumour–normal pairs, three cohorts)
 
 Change in *CNR1*, tumour minus adjacent normal (log2, 95% CI):
 
@@ -23,34 +23,48 @@ Change in *CNR1*, tumour minus adjacent normal (log2, 95% CI):
 
 **What limits it:**
 - Of three pre-specified robustness criteria, (a) was {{robust.criterion_a.met}}, (b) was {{robust.criterion_b.met}} and (c) was {{robust.criterion_c.met}}. Every failure came from variants that removed or replaced the nervous-system marker panel; without it, {{robust.GSE44076.without_nervous_system.share_of_raw:.0%}} of the raw drop remains in GSE44076.
+- The linear adjusted model fails a test of linearity in every cohort. A spline model without that assumption (post hoc, decision rule fixed before fitting) was {{spline.rule_met}}, but gives {{spline.GSE44076.coef:.2f}} ({{spline.GSE44076.ci_low:.2f}} to {{spline.GSE44076.ci_high:.2f}}) and {{spline.GSE44861.coef:.2f}} ({{spline.GSE44861.ci_low:.2f}} to {{spline.GSE44861.ci_high:.2f}}): a small residual drop cannot be excluded.
 - *CNR1* is itself expressed in enteric neurons, and {{calib.GSE44076.nervous_system.share_tumours_outside_normal_range:.0%}} of GSE44076 tumours have a neural score outside the range of the normal samples, so both estimates extrapolate.
-- The normal-calibrated estimate was added after an independent review, not pre-specified.
+- The normal-calibrated estimate, random-effects pooling (adjusted HKSJ 95% CI {{pooled_re.paired_adjusted.hksj_ci_low:.2f}} to {{pooled_re.paired_adjusted.hksj_ci_high:.2f}}) and the model checks were added after review, not pre-specified.
 
-All figures in this table come from `results/numbers.json`.
+## Single-cell result (criteria fixed before any tumour–normal comparison)
+
+| Criterion | Primary (GSE132465, GSE144735) | Replication (GSE178341) |
+|---|---|---|
+| S1: *CNR1* near absent in normal epithelium | {{sc_primary_S1_met}} | {{sc_replication_S1_met}} |
+| S2: tumour vs normal epithelium | {{sc_primary_S2_met}} (too few positive cells) | {{sc_replication_S2_met}}: lower in tumour in {{sc_GSE178341_s2_n_lower}} of {{sc_GSE178341_s2_n_patients}} patients, p = {{sc_GSE178341_s2_p:.1e}} (test chosen after S2 became testable) |
+| S3: stromal carriers ≥ {{sc_crit_s3_min_ratio}}× epithelial detection | {{sc_primary_S3_met}} | {{sc_replication_S3_met}} |
+| S4 (main): fewer *CNR1*-carrying stromal cells in tumour | {{sc_primary_S4_met}} ({{sc_primary_s4_n_lower}} of {{sc_primary_s4_n_patients}}, p = {{sc_primary_s4_p:.3f}}) | {{sc_replication_S4_met}} ({{sc_replication_s4_n_lower}} of {{sc_replication_s4_n_patients}}, p = {{sc_replication_s4_p:.2f}}) |
+| S5: *CNR2* mainly in B cells | {{sc_primary_S5_met}} | {{sc_replication_S5_met}} |
+
+A post hoc decomposition of the single-cell pseudo-bulk change finds almost no composition effect within the dissociated mucosa; in GSE178341 the change ({{sc_GSE178341_decomp_full_log2:.2f}} log2) comes from tumour epithelium ({{sc_GSE178341_decomp_epithelial_log2:.2f}}). That the bulk composition effect sits in neural and muscle layers, which these samples barely capture, is an inference, not an observation.
+
+All figures in these tables come from `results/numbers.json` and `results/numbers_single_cell.json`.
 
 ## Quickstart
 
 ```bash
 git config core.hooksPath .githooks   # once per clone: commit hooks
 uv sync                               # Python 3.12 + locked deps
-make all                              # fetch → prepare → models → figures → paper (~2 min, ~110 MB)
+make all                              # fetch → prepare → models → single cell → figures → paper (~15 min, ~1.5 GB)
+make single-cell                      # the single-cell step alone (~1.4 GB download, ~10 GB free disk)
 make check                            # lint + format + tests + audit
 make pdf                              # paper/manuscript.pdf for submission (pandoc + typst, no LaTeX)
 ```
 
 Or open the repository in a GitHub Codespace: the devcontainer sets up Python, uv and the hooks.
 
-Every number in the manuscript and in this README is written by the pipeline into `results/numbers.json` and inserted from templates (`paper/manuscript.template.md`, `README.template.md`). No hand-typed results.
+Every number in the manuscript and in this README is written by the pipeline into `results/numbers.json` or `results/numbers_single_cell.json` and inserted from templates (`paper/manuscript.template.md`, `README.template.md`). No hand-typed results.
 
 ## What’s in the box
 
 | Path | Contents |
 |---|---|
-| `config.yaml` | Cohorts, marker panels, seed, pre-specified robustness criteria, post hoc analyses (labelled) |
-| `src/cnr1crc/` | Fetch, prepare, scores, models, robustness, plots |
+| `config.yaml` | Cohorts, marker panels, seed, pre-specified robustness and single-cell criteria, post hoc analyses (labelled) |
+| `src/cnr1crc/` | Fetch, prepare, scores, models, robustness, single cell, plots |
 | `scripts/` | Numbered pipeline steps |
 | `tests/` | Models checked on simulated data with known answers |
-| `results/` | Tables, figures, `numbers.json` (committed) |
+| `results/` | Tables, figures, `numbers.json` and `numbers_single_cell.json` (committed) |
 | `paper/` | Original plan, manuscript template, rendered manuscript |
 | `data/README.md` | Sources, terms, provenance |
 | `.devcontainer/` | Codespace / dev container setup |
@@ -58,7 +72,8 @@ Every number in the manuscript and in this README is written by the pipeline int
 
 ## Data
 
-- GEO: GSE44076, GSE44861, GSE104836
+- GEO bulk: GSE44076, GSE44861, GSE104836
+- GEO single cell: GSE132465, GSE144735 (Lee et al. 2020), GSE178341 (Pelka et al. 2021)
 - TCGA colorectal PanCancer Atlas (cBioPortal)
 - Full provenance and checksums: `MANIFEST.json` (generated on fetch) + [`data/README.md`](data/README.md)
 
@@ -71,7 +86,7 @@ section says the same):
   every change, responsibility for the content.
 - **Claude (Anthropic; Claude Opus 5.5, via the Claude Science plugin and Claude Code):**
   methodology, code, analysis, figures, literature review and first draft.
-- **Grok (xAI):** two rounds of independent review of the analysis and manuscript.
+- **Grok (xAI):** independent review of the analysis and manuscript, for version 1 and version 2.
 
 All commits are made under the author's identity; AI contributions are credited here and in
 the manuscript, not in commit metadata.

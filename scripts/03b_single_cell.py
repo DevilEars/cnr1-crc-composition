@@ -35,6 +35,10 @@ def main() -> None:
     crit, tol = scfg["criteria"], scfg["bulk_match_log2"]
     bulk = bulk_reference(cfg)
     nums, rows, patients, decomp = {}, [], [], []
+    # Settings that the manuscript quotes, so that no threshold is typed by hand
+    nums.update({f"sc_crit_{k}": v for k, v in crit.items()})
+    nums["sc_bulk_match_log2"] = tol
+    nums["sc_decomp_n_boot"] = scfg["decomposition"]["n_boot"]
 
     analyses = {"primary": [], "replication": []}
     for acc, spec in scfg["datasets"].items():
@@ -66,8 +70,17 @@ def main() -> None:
             nums.update(flatten(f"sc_{acc}", out))
         s4 = sc.s4_test(shares, per, crit)
         v = sc.verdict(per, s4, crit)
+        s4["met"] = "met" if s4["met"] else "not met"
         nums.update(flatten(f"sc_{name}_s4", s4))
-        nums.update({f"sc_{name}_{k}_met": val for k, val in v.items()})
+        # Verdicts as words, like the v1 robustness criteria; S2's verdict is whether the
+        # epithelial comparison could be tested at all
+        words = {"S2": ("testable", "not testable")}
+        nums.update(
+            {
+                f"sc_{name}_{k}_met": words.get(k, ("met", "not met"))[0 if val else 1]
+                for k, val in v.items()
+            }
+        )
         print(name, v, f"S4 p = {s4['p']:.3g} ({s4['n_lower']}/{s4['n_patients']} lower)")
 
     tables = RESULTS / "tables"

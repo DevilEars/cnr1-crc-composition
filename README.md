@@ -8,11 +8,11 @@
 [![uv](https://img.shields.io/badge/env-uv-black.svg)](https://docs.astral.sh/uv/)
 
 Reproducible re-analysis of *CNR1* (and *CNR2*) in colorectal cancer.  
-**When neural content is measured, the apparent loss of *CNR1* in tumours versus adjacent normal tissue is largely explained by tissue composition, mainly the loss of enteric neural tissue from tumour samples.** Bulk data cannot exclude a smaller loss of *CNR1* in tumour cells; cell-resolved data would settle it.
+**In bulk tissue, most of the apparent loss of *CNR1* in tumours versus adjacent normal tissue is explained by tissue composition, above all by differences in enteric neural content. At single-cell resolution, tumour epithelium also loses the low-level *CNR1* that normal colonocytes express.**
 
-Public data only (GEO + TCGA via cBioPortal). Full draft: [`paper/manuscript.md`](paper/manuscript.md).
+Public data only (GEO + TCGA via cBioPortal). Version 2 draft: [`paper/manuscript.md`](paper/manuscript.md). Version 1 is on aiXiv ([aixiv.261213.000016](https://www.aixiv.science/abs/aixiv.261213.000016)) and tagged `v1.0.0-preprint`.
 
-## Key result (155 tumour–normal pairs, three cohorts)
+## Bulk result (155 tumour–normal pairs, three cohorts)
 
 Change in *CNR1*, tumour minus adjacent normal (log2, 95% CI):
 
@@ -25,34 +25,48 @@ Change in *CNR1*, tumour minus adjacent normal (log2, 95% CI):
 
 **What limits it:**
 - Of three pre-specified robustness criteria, (a) was not met, (b) was not met and (c) was met. Every failure came from variants that removed or replaced the nervous-system marker panel; without it, 45% of the raw drop remains in GSE44076.
+- The linear adjusted model fails a test of linearity in every cohort. A spline model without that assumption (post hoc, decision rule fixed before fitting) was met, but gives −0.23 (−0.95 to 0.49) and −0.20 (−0.61 to 0.21): a small residual drop cannot be excluded.
 - *CNR1* is itself expressed in enteric neurons, and 86% of GSE44076 tumours have a neural score outside the range of the normal samples, so both estimates extrapolate.
-- The normal-calibrated estimate was added after an independent review, not pre-specified.
+- The normal-calibrated estimate, random-effects pooling (adjusted HKSJ 95% CI −0.58 to 0.58) and the model checks were added after review, not pre-specified.
 
-All figures in this table come from `results/numbers.json`.
+## Single-cell result (criteria fixed before any tumour–normal comparison)
+
+| Criterion | Primary (GSE132465, GSE144735) | Replication (GSE178341) |
+|---|---|---|
+| S1: *CNR1* near absent in normal epithelium | not met | not met |
+| S2: tumour vs normal epithelium | not testable (too few positive cells) | testable: lower in tumour in 31 of 36 patients, p = 7.7e-06 (test chosen after S2 became testable) |
+| S3: stromal carriers ≥ 5× epithelial detection | not met | not met |
+| S4 (main): fewer *CNR1*-carrying stromal cells in tumour | met (13 of 16, p = 0.011) | not met (19 of 32, p = 0.14) |
+| S5: *CNR2* mainly in B cells | met | met |
+
+A post hoc decomposition of the single-cell pseudo-bulk change finds almost no composition effect within the dissociated mucosa; in GSE178341 the change (−2.17 log2) comes from tumour epithelium (−2.20). That the bulk composition effect sits in neural and muscle layers, which these samples barely capture, is an inference, not an observation.
+
+All figures in these tables come from `results/numbers.json` and `results/numbers_single_cell.json`.
 
 ## Quickstart
 
 ```bash
 git config core.hooksPath .githooks   # once per clone: commit hooks
 uv sync                               # Python 3.12 + locked deps
-make all                              # fetch → prepare → models → figures → paper (~2 min, ~110 MB)
+make all                              # fetch → prepare → models → single cell → figures → paper (~15 min, ~1.5 GB)
+make single-cell                      # the single-cell step alone (~1.4 GB download, ~10 GB free disk)
 make check                            # lint + format + tests + audit
 make pdf                              # paper/manuscript.pdf for submission (pandoc + typst, no LaTeX)
 ```
 
 Or open the repository in a GitHub Codespace: the devcontainer sets up Python, uv and the hooks.
 
-Every number in the manuscript and in this README is written by the pipeline into `results/numbers.json` and inserted from templates (`paper/manuscript.template.md`, `README.template.md`). No hand-typed results.
+Every number in the manuscript and in this README is written by the pipeline into `results/numbers.json` or `results/numbers_single_cell.json` and inserted from templates (`paper/manuscript.template.md`, `README.template.md`). No hand-typed results.
 
 ## What’s in the box
 
 | Path | Contents |
 |---|---|
-| `config.yaml` | Cohorts, marker panels, seed, pre-specified robustness criteria, post hoc analyses (labelled) |
-| `src/cnr1crc/` | Fetch, prepare, scores, models, robustness, plots |
+| `config.yaml` | Cohorts, marker panels, seed, pre-specified robustness and single-cell criteria, post hoc analyses (labelled) |
+| `src/cnr1crc/` | Fetch, prepare, scores, models, robustness, single cell, plots |
 | `scripts/` | Numbered pipeline steps |
 | `tests/` | Models checked on simulated data with known answers |
-| `results/` | Tables, figures, `numbers.json` (committed) |
+| `results/` | Tables, figures, `numbers.json` and `numbers_single_cell.json` (committed) |
 | `paper/` | Original plan, manuscript template, rendered manuscript |
 | `data/README.md` | Sources, terms, provenance |
 | `.devcontainer/` | Codespace / dev container setup |
@@ -60,7 +74,8 @@ Every number in the manuscript and in this README is written by the pipeline int
 
 ## Data
 
-- GEO: GSE44076, GSE44861, GSE104836
+- GEO bulk: GSE44076, GSE44861, GSE104836
+- GEO single cell: GSE132465, GSE144735 (Lee et al. 2020), GSE178341 (Pelka et al. 2021)
 - TCGA colorectal PanCancer Atlas (cBioPortal)
 - Full provenance and checksums: `MANIFEST.json` (generated on fetch) + [`data/README.md`](data/README.md)
 
@@ -73,7 +88,7 @@ section says the same):
   every change, responsibility for the content.
 - **Claude (Anthropic; Claude Opus 5.5, via the Claude Science plugin and Claude Code):**
   methodology, code, analysis, figures, literature review and first draft.
-- **Grok (xAI):** two rounds of independent review of the analysis and manuscript.
+- **Grok (xAI):** independent review of the analysis and manuscript, for version 1 and version 2.
 
 All commits are made under the author's identity; AI contributions are credited here and in
 the manuscript, not in commit metadata.

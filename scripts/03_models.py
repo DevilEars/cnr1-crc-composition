@@ -114,7 +114,9 @@ def main() -> None:
     sp.to_csv(tables / "cnr1_spline_adjusted.csv", index=False)
     fitted = sp["rule_met"].notna()
     nums["spline.n_cohorts_fitted"] = int(fitted.sum())
-    nums["spline.rule_met"] = bool(sp.loc[fitted, "rule_met"].all())
+    for k in ("spline_df", "spline_min_pairs", "spline_margin_log2"):
+        nums[f"spline.{k.removeprefix('spline_')}"] = cfg["review_checks"][k]
+    nums["spline.rule_met"] = "met" if sp.loc[fitted, "rule_met"].all() else "not met"
     if cfg["review_checks"]["leave_one_out"]:
         loo_rows = []
         for m in cfg["review_checks"]["random_effects"]:
