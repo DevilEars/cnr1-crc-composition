@@ -23,9 +23,7 @@ jobs:
         run: python3 -m pip install --user "uv==${UV_VERSION}"
       - name: Sync locked environment
         run: uv sync --locked
-      - name: Lint
-        run: uv run ruff check . && uv run ruff format --check .
-      - name: Tests
-        run: uv run pytest
-      - name: Audit dependencies
-        run: uv run pip-audit --skip-editable
+      # One definition of the checks, in the Makefile, so CI and a local run cannot
+      # drift apart: lint, format, tests, dependency audit.
+      - name: Checks
+        run: make check

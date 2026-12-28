@@ -16,6 +16,8 @@ def main() -> None:
     array_scores = list(cfg["panels"]["array"])
     replication = []
     calibration = []
+    checks = []
+    splines = []
     for cohort in cfg["cohorts"]:
         cid = cohort["id"]
         df = pd.read_parquet(DATA_PROCESSED / f"{cid}.parquet")
@@ -51,6 +53,27 @@ def main() -> None:
             df, "CNR1", array_scores, cfg["normal_calibration"]["n_boot"], cfg["seed"]
         )
         calibration.append({"cohort": cid, **cal})
+        # Post hoc (after the aiXiv review): checks of the adjusted paired model
+        if cfg["review_checks"]["model_checks"]:
+            chk = models.paired_adjusted_checks(df, "CNR1", array_scores)
+            checks.append({"cohort": cid, **chk})
+            for k, v in chk.items():
+                nums[f"check.{cid}.{k}"] = v
+        # Post hoc (after the referee report): spline-adjusted change, larger cohorts only
+        rc = cfg["review_checks"]
+        n_pairs = len(models.pair_tables(df, ["CNR1"])[0])
+        if n_pairs >= rc["spline_min_pairs"]:
+            spl = models.spline_adjusted(df, "CNR1", array_scores, rc["spline_df"])
+            ok = (
+                spl["ci_low"] <= 0 <= spl["ci_high"]
+                and abs(spl["coef"]) <= rc["spline_margin_log2"]
+            )
+            splines.append({"cohort": cid, **spl, "rule_met": ok})
+            for k, v in spl.items():
+                nums[f"spline.{cid}.{k}"] = v
+        else:
+            splines.append({"cohort": cid, "n": n_pairs, "rule_met": None})
+        nums[f"spline.{cid}.fitted"] = n_pairs >= rc["spline_min_pairs"]
         for k, v in cal.items():
             nums[f"calib.{cid}.{k}"] = v
         for m in ("paired_raw", "paired_adjusted"):
@@ -78,6 +101,34 @@ def main() -> None:
         pooled_rows.append({"cohort": "pooled", "model": m, "n": rep.loc[r, "n"].sum(), **pooled})
         for k, v in pooled.items():
             nums[f"pooled.{m}.{k}"] = v
+    # Post hoc (after the aiXiv review): random-effects pooling beside the fixed effect
+    re_rows = []
+    for m in cfg["review_checks"]["random_effects"]:
+        src = pd.DataFrame(calibration) if m == "calibrated" else rep[rep["model"] == m]
+        re = models.random_effects_pool(src["coef"], src["se"])
+        re_rows.append({"model": m, **re})
+        for k, v in re.items():
+            nums[f"pooled_re.{m}.{k}"] = v
+    pd.DataFrame(re_rows).to_csv(tables / "cnr1_random_effects.csv", index=False)
+    sp = pd.DataFrame(splines)
+    sp.to_csv(tables / "cnr1_spline_adjusted.csv", index=False)
+    fitted = sp["rule_met"].notna()
+    nums["spline.n_cohorts_fitted"] = int(fitted.sum())
+    for k in ("spline_df", "spline_min_pairs", "spline_margin_log2"):
+        nums[f"spline.{k.removeprefix('spline_')}"] = cfg["review_checks"][k]
+    nums["spline.rule_met"] = "met" if sp.loc[fitted, "rule_met"].all() else "not met"
+    if cfg["review_checks"]["leave_one_out"]:
+        loo_rows = []
+        for m in cfg["review_checks"]["random_effects"]:
+            src = pd.DataFrame(calibration) if m == "calibrated" else rep[rep["model"] == m]
+            for row in models.leave_one_out(src["cohort"], src["coef"], src["se"]):
+                loo_rows.append({"model": m, **row})
+                for k, v in row.items():
+                    if k != "left_out":
+                        nums[f"loo.{m}.{row['left_out']}.{k}"] = v
+        pd.DataFrame(loo_rows).to_csv(tables / "cnr1_leave_one_out.csv", index=False)
+    if checks:
+        pd.DataFrame(checks).to_csv(tables / "cnr1_adjusted_model_checks.csv", index=False)
     rep = pd.concat([rep, pd.DataFrame(pooled_rows)], ignore_index=True)
     cols = ["cohort", "model", "n", "coef", "se", "ci_low", "ci_high", "p", "r2", "q_contrib"]
     cols += ["k", "q", "q_df", "q_p", "i2", "genes_tested", "genes_not_on_platform"]
