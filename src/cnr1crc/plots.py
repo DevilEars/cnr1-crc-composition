@@ -71,7 +71,10 @@ def composition_figure(
 
 def subtype_figure(tcga: pd.DataFrame, subtypes: list[str], out: Path, seed: int) -> Path:
     rng = np.random.default_rng(seed)
-    fig, ax = plt.subplots(figsize=(3.5, 2.8))
+    # 6.5 in is the width the PDF places figures at, so the text renders at the size
+    # it is authored in. At 3.5 in it was enlarged 1.9x by the layout and its labels
+    # came out larger than every other figure's.
+    fig, ax = plt.subplots(figsize=(6.5, 3.0))
     for i, s in enumerate(subtypes):
         v = tcga.loc[tcga["subtype"] == s, "CNR1"].dropna().to_numpy()
         ax.scatter(i + rng.uniform(-0.18, 0.18, len(v)), v, s=5, c=BLUE, alpha=0.45, lw=0)
