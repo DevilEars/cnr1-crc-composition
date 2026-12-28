@@ -17,8 +17,11 @@ repository-code: "https://github.com/DevilEars/cnr1-crc-composition"
 license: MIT
 identifiers:
   - type: url
+    value: "https://aixiv.science/abs/aixiv.261228.000001"
+    description: "Preprint of this version on aiXiv"
+  - type: url
     value: "https://www.aixiv.science/abs/aixiv.261213.000016"
-    description: "Version 1 preprint on aiXiv"
+    description: "Preprint of the earlier version on aiXiv"
 keywords:
   - colorectal cancer
   - single-cell RNA sequencing

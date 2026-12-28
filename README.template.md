@@ -8,7 +8,7 @@
 Reproducible re-analysis of *CNR1* (and *CNR2*) in colorectal cancer.  
 **In bulk tissue, most of the apparent loss of *CNR1* in tumours versus adjacent normal tissue is explained by tissue composition, above all by differences in enteric neural content. In the largest single-cell dataset, tumour epithelium also loses the low-level *CNR1* that normal colonocytes express.**
 
-Public data only (GEO + TCGA via cBioPortal). Version 2: [`paper/manuscript.md`](paper/manuscript.md), tagged `v2.0.0-preprint`. Version 1 is on aiXiv ([aixiv.261213.000016](https://www.aixiv.science/abs/aixiv.261213.000016)) and tagged `v1.0.0-preprint`.
+Public data only (GEO + TCGA via cBioPortal). The current version is on aiXiv as [aixiv.261228.000001](https://aixiv.science/abs/aixiv.261228.000001) and tagged `v2.0.0-preprint`; the earlier version is [aixiv.261213.000016](https://www.aixiv.science/abs/aixiv.261213.000016), tagged `v1.0.0-preprint`. aiXiv holds the two as separate records, not as two versions of one paper.
 
 ## Bulk result ({{pooled.n_pairs}} tumour–normal pairs, three cohorts)
 
@@ -109,8 +109,8 @@ GitHub's "Cite this repository" button uses [`CITATION.cff`](CITATION.cff).
   title={Tissue composition explains most of the bulk loss of CNR1 in colorectal cancer; tumour epithelium also loses it in the largest single-cell dataset},
   author={Neethling, De Villiers},
   year={2026},
-  howpublished={GitHub},
-  url={https://github.com/DevilEars/cnr1-crc-composition},
-  note={Version v2.0.0-preprint}
+  howpublished={aiXiv preprint aixiv.261228.000001},
+  url={https://aixiv.science/abs/aixiv.261228.000001},
+  note={Version v2.0.0-preprint; code at https://github.com/DevilEars/cnr1-crc-composition}
 }
 ```
