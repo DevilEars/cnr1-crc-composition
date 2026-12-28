@@ -23,6 +23,11 @@ working in a DevilEars repo created from this template (DevilEars/repo-template)
 - No secrets in the repo (`.env`, keys, keystores). Use `.env.example` for names only.
 - Keep work reproducible: scripts and documented commands, never one-off manual steps.
 
+## Research rules
+
+- Every pre-specified criterion is reported with its outcome, whether it passed or failed. A failed criterion is never dropped, softened, or retuned against the data it was meant to test.
+- Anything added after the results it responds to is labelled post hoc where it is reported, and recorded in `DEVIATIONS.md`.
+
 ## Pre-locking protocol for any analysis rule or statistic
 
 Before a rule or decision criterion is written into config.yaml (or equivalent) and treated as locked:
