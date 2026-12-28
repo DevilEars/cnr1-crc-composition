@@ -47,7 +47,12 @@ check:
 	uv run ruff check .
 	uv run ruff format --check .
 	uv run pytest
-	uv run pip-audit --skip-editable
+	# CVE-2026-137940 (pillow): ImageMath crashes on an INT32_MIN / -1 division.
+	# This repo never calls ImageMath, so the code path is unreachable here.
+	# No fixed release exists yet (the fix is merged for 13.1.0); pinning an older
+	# pillow would trade one unreachable bug for ~70 reachable ones. Drop this flag
+	# once 13.1.0 is on PyPI; tests/test_dependencies.py fails when that happens.
+	uv run pip-audit --skip-editable --ignore-vuln CVE-2026-137940
 
 clean:
 	rm -rf data/processed
