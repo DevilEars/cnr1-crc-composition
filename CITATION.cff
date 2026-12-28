@@ -1,20 +1,27 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
 type: software
-title: "Tissue composition largely explains the apparent loss of CNR1 in colorectal cancer"
+title: "Tissue composition explains most of the bulk loss of CNR1 in colorectal cancer; tumour epithelium also loses it in the largest single-cell dataset"
 abstract: >-
   Reproducible re-analysis of CNR1 and CNR2 expression in colorectal cancer, testing how
-  much of the tumour-normal difference in CNR1 is explained by tissue composition.
+  much of the tumour-normal difference in CNR1 is explained by tissue composition. Version
+  2 adds three single-cell datasets, a decomposition of the single-cell change,
+  random-effects pooling, model checks and a spline sensitivity analysis.
 authors:
   - family-names: Neethling
     given-names: De Villiers
     orcid: "https://orcid.org/0009-0008-3955-6395"
-version: v1.0.0-preprint
-date-released: "2026-12-13"
+version: v2.0.0-preprint
+date-released: "2026-12-28"
 repository-code: "https://github.com/DevilEars/cnr1-crc-composition"
 license: MIT
+identifiers:
+  - type: url
+    value: "https://www.aixiv.science/abs/aixiv.261213.000016"
+    description: "Version 1 preprint on aiXiv"
 keywords:
   - colorectal cancer
+  - single-cell RNA sequencing
   - CNR1
   - cannabinoid receptor
   - tissue composition
