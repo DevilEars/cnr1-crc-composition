@@ -12,13 +12,26 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 BLUE, ORANGE, GREY = "#4C72B0", "#DD8452", "#6B6B6B"
+
+# The width of every figure, in inches. paper/pdf-template.typ sets
+# `image(width: 100%)`, so the PDF scales each figure to the text block: A4 less 2.2 cm
+# margins each side = 470.56 pt = 6.536 in. Authoring at that width makes the scale
+# factor exactly 1, so text renders at the size it is set in and every figure matches
+# every other. A figure authored at another width is silently enlarged or shrunk by the
+# layout, which is what made the subtype figure's labels larger than the rest.
+# tests/test_figure_width.py fails if any saved figure departs from this.
+FIG_WIDTH_IN = 6.536
+
 plt.rcParams.update(
     {
         "font.size": 9,
         "axes.spines.top": False,
         "axes.spines.right": False,
         "savefig.dpi": 300,
-        "savefig.bbox": "tight",
+        # Not "tight": trimming makes the saved width differ from FIG_WIDTH_IN, which
+        # would reintroduce per-figure scaling and leave nothing to assert against.
+        "savefig.bbox": "standard",
+        "figure.constrained_layout.use": True,
     }
 )
 
@@ -28,7 +41,7 @@ def composition_figure(
 ) -> Path:
     """a: CNR1 vs nervous-system score in non-tumour tissue; b: raw vs adjusted estimates;
     c: CNR2 vs B-cell score in TCGA."""
-    fig, (a, b, c) = plt.subplots(1, 3, figsize=(7.2, 2.9), gridspec_kw={"wspace": 0.45})
+    fig, (a, b, c) = plt.subplots(1, 3, figsize=(FIG_WIDTH_IN, 2.9))
     for grp, col, mk, lab in (
         ("normal", BLUE, "o", "adjacent normal"),
         ("mucosa", ORANGE, "s", "healthy mucosa"),
@@ -71,7 +84,7 @@ def composition_figure(
 
 def subtype_figure(tcga: pd.DataFrame, subtypes: list[str], out: Path, seed: int) -> Path:
     rng = np.random.default_rng(seed)
-    fig, ax = plt.subplots(figsize=(3.5, 2.8))
+    fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, 3.0))
     for i, s in enumerate(subtypes):
         v = tcga.loc[tcga["subtype"] == s, "CNR1"].dropna().to_numpy()
         ax.scatter(i + rng.uniform(-0.18, 0.18, len(v)), v, s=5, c=BLUE, alpha=0.45, lw=0)
@@ -93,7 +106,7 @@ def replication_figure(nums: dict, cohorts: list[str], out: Path) -> Path:
     cohort, and the pooled (fixed-effect) adjusted change, with 95% CIs. No pooled raw
     point: the raw changes are too heterogeneous for a fixed-effect pool."""
     rows = [*cohorts, "pooled"]
-    fig, ax = plt.subplots(figsize=(5.2, 0.55 * len(rows) + 1.0))
+    fig, ax = plt.subplots(figsize=(FIG_WIDTH_IN, 0.55 * len(rows) + 1.0))
     styles = (
         ("paired_raw", "raw", "white", 0.15),
         ("paired_adjusted", "composition-adjusted", BLUE, -0.15),
@@ -137,8 +150,8 @@ def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: 
     cols = [*cohorts, "pooled"]
     variants = list(dict.fromkeys(rob["variant"]))
     fam = rob.drop_duplicates("variant").set_index("variant")["family"]
-    fig = plt.figure(figsize=(10, 9.5))
-    gs = fig.add_gridspec(2, len(cols), height_ratios=[3.2, 1.3], hspace=0.28, wspace=0.12)
+    fig = plt.figure(figsize=(FIG_WIDTH_IN, 6.2))
+    gs = fig.add_gridspec(2, len(cols), height_ratios=[3.2, 1.3])
     ys = np.arange(len(variants))[::-1]
     margin = criteria["margin_log2"]
     # Criterion cohorts and the pooled column share one x-axis so their estimates can be
@@ -169,11 +182,11 @@ def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: 
         ax.set_yticks(ys, variants if j == 0 else [], fontsize=7)
         if c in shared:
             ax.set_xlim(*shared_xlim)
-        title = "Pooled (fixed effect)" if c == "pooled" else c
+        title = "Pooled\n(fixed effect)" if c == "pooled" else c
         if c not in shared:
-            title += " (own scale)"
+            title += "\n(own scale)"
         ax.set_title(title, fontsize=9)
-        ax.set_xlabel("Adjusted CNR1 change (log2)", fontsize=7)
+        ax.set_xlabel("Adjusted change\n(log2)", fontsize=7)
         ax.tick_params(axis="x", labelsize=7)
 
     genes = list(dict.fromkeys(pc["gene"]))
@@ -192,8 +205,8 @@ def robustness_figure(rob: pd.DataFrame, pc: pd.DataFrame, criteria: dict, out: 
         ax.axvline(0, c=GREY, lw=0.8, ls="--")
         labels = [f"{g} ({p.loc[g, 'expected']})" for g in genes]
         ax.set_yticks(gy, labels if j == 0 else [], fontsize=7)
-        ax.set_title(f"Positive controls, {c}", fontsize=8)
-        ax.set_xlabel("Tumour − normal change (log2)", fontsize=7)
+        ax.set_title(f"Positive controls\n{c}", fontsize=8)
+        ax.set_xlabel("Tumour − normal\n(log2)", fontsize=7)
         ax.tick_params(axis="x", labelsize=7)
     key = fig.add_subplot(gs[1, len(cols) - 1])
     key.axis("off")
