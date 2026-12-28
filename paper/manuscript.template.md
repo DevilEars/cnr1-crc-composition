@@ -216,8 +216,9 @@ counterfactuals each change one thing from normal tissue to its tumour value: th
 log2 change of each counterfactual over normal measures that part; what the three leave of the
 full change is a remainder of non-additivity, not a biological interaction. Intervals are 95%
 percentile intervals from {{sc_decomp_n_boot}} resamples of patients. The decomposition was
-added after the criteria results, and the non-epithelial scenario was added after the first two
-left most of the change in GSE132465 unexplained.
+added after the criteria results. The composition and epithelial counterfactuals are the
+primary two. A third counterfactual was examined after the first two left the majority of the
+change in GSE132465 unexplained; it is reported as a sensitivity analysis.
 
 ### TCGA analyses (exploratory)
 
@@ -492,6 +493,7 @@ are an accounting of the change, not independent biological mechanisms.
 
 **Table 1.** Post hoc decomposition of the change in pseudo-bulk *CNR1* (tumour over normal,
 log2, 95% interval from resampling patients). Epithelial and non-epithelial: per-cell levels of those cell groups.
+Composition and epithelial are the primary counterfactuals; non-epithelial is a sensitivity analysis.
 
 | Dataset | Patients | Full change | Composition | Epithelial | Non-epithelial | Remainder |
 |---|---|---|---|---|---|---|
@@ -590,9 +592,11 @@ spline check could be fitted only in the two larger cohorts. Single-cell profili
 in under one per cent of most cell types, so the single-cell comparisons rest on few positive
 cells per patient, and dissociation under-samples muscle and nerve. The thresholds of three
 single-cell criteria were partly informed by a pooled look at the data, the S2 test was chosen
-after S2 became testable, and the decomposition, its third scenario, the random-effects pooling,
-the model checks, the spline analysis and the normal-calibrated estimate were all added after the
-results they respond to. GSE144735 and GSE104836 are small. The epithelial-loss result is clear
+after S2 became testable, and the decomposition, its third counterfactual (reported as a sensitivity analysis),
+the random-effects pooling, the model checks, the spline analysis and the normal-calibrated
+estimate were all added after the results they respond to. Each is recorded in `DEVIATIONS.md`
+in the repository, with its date, its reason, what had already been seen when it was made, and
+whether it changes a reported result; none of them changes a pre-specified number. GSE144735 and GSE104836 are small. The epithelial-loss result is clear
 only in GSE178341, where the S2 test was chosen after S2 became testable. We measured RNA, not
 protein, and did not perform experimental validation. In situ hybridisation for *CNR1* in tumour and full-thickness
 adjacent sections would test both the epithelial loss and the deeper-layer inference directly.
